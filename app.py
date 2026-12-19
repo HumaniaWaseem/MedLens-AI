@@ -1,25 +1,32 @@
-import streamlit as st
+
+App
+ · PY
+import os
 import re
 import json
 from datetime import datetime
 from io import BytesIO
+ 
+import streamlit as st
+from groq import Groq
+from supabase import create_client
 from pypdf import PdfReader
-
-# MedLens AI — Streamlit implementation based on the 11-page reference PDF.
+ 
+# MedLens AI - single-file Streamlit app (Groq agents + Supabase storage)
 # Run with: streamlit run app.py
-
+ 
 st.set_page_config(
     page_title="MedLens AI",
     page_icon="🩺",
     layout="wide",
     initial_sidebar_state="expanded",
 )
-
+ 
 # ----------------------------- Theme / CSS -----------------------------
-st.markdown("""
+CSS = """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap');
-
+ 
 :root {
   --bg:#0a1712; --panel:#14271f; --panel2:#1b3429; --panel3:#10231d;
   --gold:#8e6710; --gold2:#c69a2c; --cream:#fff6df; --muted:#c1cec3;
@@ -34,7 +41,6 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stApp"], section[d
 .block-container {padding:0 2.0rem 2rem 2.0rem; max-width:1500px;}
 #MainMenu, footer {visibility:hidden;}
 .page-context {font-size:13px;font-weight:700;letter-spacing:.25px;color:#dce8dc;padding:8px 2px;}
-.brandbar {border-bottom:1px solid rgba(91,155,123,.16);}
 .brandbar {
   margin:0 -2rem 20px -2rem; padding:10px 2.1%;
   background:#0a1712; border-bottom:1px solid rgba(91,155,123,.16);
@@ -72,7 +78,7 @@ div[data-testid="stMarkdownContainer"] p {line-height:1.55;}
   letter-spacing:-7px;text-align:center;line-height:1.1;color:rgba(190,145,20,.14);
   margin:28px 0 10px;
 }
-.gold-button div.stButton > button, div.stButton > button[kind="primary"] {
+div.stButton > button[kind="primary"] {
   background:linear-gradient(135deg,#9a741b,#73520c)!important;color:#fffdf5!important;
   border:1px solid #c49a2d!important;border-radius:11px!important;font-weight:800!important;
   box-shadow:0 5px 14px rgba(0,0,0,.22)!important;
@@ -102,11 +108,10 @@ section[data-testid="stSidebar"] {width:286px!important;min-width:286px!importan
 div[data-testid="stSidebar"] hr {display:none!important;border:0!important;height:0!important;margin:0!important;}
 div[data-testid="stSidebar"] .brand {padding:9px 10px 18px;margin-bottom:18px;border-bottom:1px solid rgba(91,155,123,.20);}
 div[data-testid="stSidebar"] .brand-mark {width:39px;height:39px;border-radius:12px;box-shadow:0 5px 16px rgba(0,0,0,.3),0 0 0 1px rgba(255,220,120,.65);}
-.sidebar-section-label {font-size:9px;letter-spacing:2px;color:#9eaa9e;font-weight:800;padding:8px 11px 9px;}
 .sidebar-nav div.stButton > button {
   background:linear-gradient(110deg,#14281f,#102119)!important;color:#e5eee5!important;
   border:1px solid rgba(100,145,115,.20)!important;border-radius:13px!important;
-  text-align:left!important;min-height:47px!important;padding:0 14px!important;
+  text-align:left!important;min-height:49px!important;margin:4px 0!important;padding:0 15px!important;
   font-size:13px!important;font-weight:700!important;letter-spacing:.1px;
   transition:all .18s ease!important;box-shadow:0 3px 10px rgba(0,0,0,.13)!important;
 }
@@ -115,10 +120,12 @@ div[data-testid="stSidebar"] .brand-mark {width:39px;height:39px;border-radius:1
   color:#fff!important;transform:translateX(2px);
 }
 .sidebar-nav .sidebar-active div.stButton > button {
-  background:linear-gradient(105deg,#76570f,#4f3b0d)!important;
-  color:#fff9e9!important;border:1px solid #a98224!important;
-  box-shadow:inset 3px 0 0 #c69a2c,0 7px 18px rgba(0,0,0,.25)!important;
+  background:linear-gradient(110deg,#76570f,#4f3b0d)!important;
+  color:#fff9e9!important;border:1px solid #b58a25!important;
+  box-shadow:inset 3px 0 #d5ad4b,0 7px 18px rgba(0,0,0,.2)!important;
 }
+.sidebar-section-label {font-size:10px;letter-spacing:2.1px;color:#c69a2c;font-weight:800;padding:15px 12px 10px;}
+.sidebar-divider {height:1px;background:linear-gradient(90deg,transparent,rgba(91,155,123,.34),transparent);margin:14px 5px 10px;}
 .sidebar-foot {
   margin-top:24px;padding:13px 13px 12px;border:1px solid rgba(215,173,66,.18);
   border-radius:14px;background:linear-gradient(145deg,rgba(184,138,24,.10),rgba(255,255,255,.018));
@@ -126,8 +133,6 @@ div[data-testid="stSidebar"] .brand-mark {width:39px;height:39px;border-radius:1
 .sidebar-foot-title {font-size:9px;letter-spacing:1.5px;color:#d7ad42;font-weight:800;}
 .sidebar-foot-copy {font-size:11px;color:#b5c1b6;line-height:1.55;margin-top:6px;}
 div[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {font-size:12px;}
-.stepper {display:flex;justify-content:space-between;border-top:2px solid #355044;margin:14px 0 22px;padding-top:9px;color:#b9c3b8;font-size:13px;}
-.stepper .active {color:#e4b43d;}
 .metric {
   background:linear-gradient(135deg,#20392e,#172b23);border:1px solid var(--line);
   border-radius:17px;padding:15px 17px;min-height:100px;
@@ -145,25 +150,12 @@ hr {border-color:rgba(207,188,126,.15)!important;}
 .footer-cols span {display:block;line-height:1.8;}
 .small-caption {font-size:11px;color:#9aa99d;}
 div[data-testid="stCheckbox"] label p {color:#dce3da;}
-@media(max-width:800px){
- .block-container{padding:0 1rem 1rem;}
- .brandbar{margin-left:-1rem;margin-right:-1rem;}
- .footer{margin-left:-1rem;margin-right:-1rem;}
- .footer-cols{grid-template-columns:1fr 1fr;}
- h1{font-size:26px!important;}
-}
-
-/* Premium motion and navigation polish */
+ 
 @keyframes medlensFade {from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
 @keyframes medlensFloat {0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
-@keyframes medlensGlow {0%,100%{opacity:.45}50%{opacity:.9}}
 .main .block-container {animation:medlensFade .42s ease-out both;}
 .card,.metric {transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease;}
 .card:hover,.metric:hover {transform:translateY(-2px);border-color:rgba(198,154,44,.42);box-shadow:0 12px 28px rgba(0,0,0,.22);}
-.sidebar-section-label {font-size:10px!important;letter-spacing:2.1px!important;color:#c69a2c!important;font-weight:800!important;padding:15px 12px 10px!important;}
-.sidebar-nav div.stButton>button {min-height:49px!important;margin:4px 0!important;padding:0 15px!important;border-radius:13px!important;}
-.sidebar-nav .sidebar-active div.stButton>button {background:linear-gradient(110deg,#76570f,#4f3b0d)!important;border-color:#b58a25!important;box-shadow:inset 3px 0 #d5ad4b,0 7px 18px rgba(0,0,0,.2)!important;}
-.sidebar-divider {height:1px;background:linear-gradient(90deg,transparent,rgba(91,155,123,.34),transparent);margin:14px 5px 10px;}
 .welcome-hero {position:relative;overflow:hidden;padding:34px 36px;border-radius:22px;margin:8px 0 22px;
  background:radial-gradient(circle at 85% 25%,rgba(198,154,44,.18),transparent 30%),linear-gradient(125deg,#183528,#102219 65%,#0d1c15);
  border:1px solid rgba(198,154,44,.28);box-shadow:0 16px 35px rgba(0,0,0,.18);animation:medlensFade .55s ease-out both;}
@@ -178,24 +170,23 @@ div[data-testid="stCheckbox"] label p {color:#dce3da;}
 .progress-num {font-size:10px;letter-spacing:1.2px;font-weight:800;color:#c69a2c;}
 .progress-name {font-size:12px;font-weight:700;color:#e8eee6;margin-top:8px;}
 .progress-status {font-size:10px;color:#aebcaf;margin-top:5px;}
+ 
+@media(max-width:800px){
+ .block-container{padding:0 1rem 1rem;}
+ .brandbar{margin-left:-1rem;margin-right:-1rem;}
+ .footer{margin-left:-1rem;margin-right:-1rem;}
+ .footer-cols{grid-template-columns:1fr 1fr;}
+ h1{font-size:26px!important;}
+}
 @media(max-width:700px){.welcome-hero{padding:25px 22px}.progress-wrap{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;}}
-
 </style>
-""", unsafe_allow_html=True)
-
+"""
+st.markdown(CSS, unsafe_allow_html=True)
+ 
 # ----------------------------- Configuration / clients -----------------------------
-import os
-import re
-import json
-from datetime import datetime, timezone
-from io import BytesIO
-
-from groq import Groq
-from supabase import create_client
-from pypdf import PdfReader
-
-
+ 
+ 
 def read_secret(name, default=None):
     """Read a secret from Streamlit secrets first, then environment variables."""
     try:
@@ -205,18 +196,19 @@ def read_secret(name, default=None):
     except Exception:
         pass
     return os.getenv(name, default)
-
-
+ 
+ 
 GROQ_API_KEY = read_secret("GROQ_API_KEY")
 SUPABASE_URL = read_secret("SUPABASE_URL")
 SUPABASE_KEY = read_secret("SUPABASE_KEY")
 GROQ_MODEL = read_secret("GROQ_MODEL", "openai/gpt-oss-120b")
 MAX_REPORT_CHARACTERS = 30000
 MAX_FILE_SIZE = 10 * 1024 * 1024
-
-
+LANGUAGES = ["English", "Urdu"]
+ 
+ 
 def get_supabase():
-    """Create one Supabase client per Streamlit session and sign in anonymously."""
+    """One Supabase client per session, signed in anonymously."""
     if "supabase_client" not in st.session_state:
         if not SUPABASE_URL or not SUPABASE_KEY:
             raise RuntimeError("SUPABASE_URL or SUPABASE_KEY is missing from Streamlit secrets.")
@@ -237,16 +229,16 @@ def get_supabase():
         st.session_state.supabase_client = client
         st.session_state.supabase_user_id = user.id
     return st.session_state.supabase_client
-
-
+ 
+ 
 def get_groq():
     if not GROQ_API_KEY:
         raise RuntimeError("GROQ_API_KEY is missing from Streamlit secrets.")
     if "groq_client" not in st.session_state:
         st.session_state.groq_client = Groq(api_key=GROQ_API_KEY)
     return st.session_state.groq_client
-
-
+ 
+ 
 def generate_response(system_prompt, user_prompt, temperature=0.2, max_tokens=1500):
     response = get_groq().chat.completions.create(
         model=GROQ_MODEL,
@@ -257,8 +249,8 @@ def generate_response(system_prompt, user_prompt, temperature=0.2, max_tokens=15
     )
     content = response.choices[0].message.content
     return (content or "").strip()
-
-
+ 
+ 
 def extract_json(response_text):
     cleaned = re.sub(r"^```(?:json)?\s*", "", response_text.strip(), flags=re.I)
     cleaned = re.sub(r"\s*```$", "", cleaned)
@@ -266,8 +258,8 @@ def extract_json(response_text):
     if start < 0 or end < start:
         raise ValueError("AI agent did not return valid JSON.")
     return json.loads(cleaned[start:end + 1])
-
-
+ 
+ 
 # ----------------------------- Reader Agent -----------------------------
 READER_SYSTEM_PROMPT = """You are the Reader Agent of MedLens AI.
 Extract laboratory test information from supplied medical reports.
@@ -279,14 +271,19 @@ Return valid JSON only in this structure:
 {"tests":[{"test_name":"Hemoglobin","value":"10.2","unit":"g/dL","reference_range":"12.0 - 16.0","reported_flag":"L"}]}
 If no tests are found, return {"tests":[]}.
 """
-
-
+ 
+ 
+def _clean(value):
+    return str(value).strip() if value is not None else None
+ 
+ 
 def read_report(report_text):
     if not isinstance(report_text, str) or not report_text.strip():
         raise ValueError("Please provide valid report text.")
     if len(report_text) > MAX_REPORT_CHARACTERS:
         raise ValueError("Report is too long. Maximum supported length is 30000 characters.")
-    prompt = f"Extract all laboratory test results from this report. Do not invent information. Return JSON only.\n\nREPORT TEXT:\n{report_text}"
+    prompt = ("Extract all laboratory test results from this report. "
+              f"Do not invent information. Return JSON only.\n\nREPORT TEXT:\n{report_text}")
     data = extract_json(generate_response(READER_SYSTEM_PROMPT, prompt, temperature=0.1, max_tokens=3000))
     if not isinstance(data, dict) or not isinstance(data.get("tests", []), list):
         raise ValueError("Reader Agent returned an invalid test list.")
@@ -294,27 +291,26 @@ def read_report(report_text):
     for item in data.get("tests", []):
         if not isinstance(item, dict) or item.get("test_name") is None or item.get("value") is None:
             continue
-        name, value = str(item["test_name"]).strip(), str(item["value"]).strip()
+        name, value = _clean(item["test_name"]), _clean(item["value"])
         if not name or not value:
             continue
         tests.append({
             "test_name": name, "value": value,
-            "unit": str(item["unit"]).strip() if item.get("unit") is not None else None,
-            "reference_range": str(item["reference_range"]).strip() if item.get("reference_range") is not None else None,
-            "reported_flag": str(item["reported_flag"]).strip() if item.get("reported_flag") is not None else None,
+            "unit": _clean(item.get("unit")),
+            "reference_range": _clean(item.get("reference_range")),
+            "reported_flag": _clean(item.get("reported_flag")),
         })
-    return {"success": True, "tests": tests,
-            "message": f"{len(tests)} laboratory test(s) extracted successfully." if tests else "No laboratory tests were identified."}
-
-
-# ----------------------------- Risk Flagger Agent -----------------------------
+    return {"success": True, "tests": tests}
+ 
+ 
+# ----------------------------- Risk Flagger Agent (pure code, no AI) -----------------------------
 def extract_numeric_value(value):
     if value is None:
         return None
     match = re.search(r"-?\d+(?:\.\d+)?", str(value).replace(",", ""))
     return float(match.group()) if match else None
-
-
+ 
+ 
 def extract_reference_range(reference_range):
     if not reference_range:
         return None
@@ -330,8 +326,8 @@ def extract_reference_range(reference_range):
     if match:
         return {"low": float(match.group(1)), "high": None, "exclusive_low": True}
     return None
-
-
+ 
+ 
 def flag_test(test):
     value = extract_numeric_value(test.get("value"))
     reference = extract_reference_range(test.get("reference_range"))
@@ -345,14 +341,14 @@ def flag_test(test):
     else:
         status = "Normal"
     return {**test, "status": status, "status_reason": "Compared with the reference range provided in the report."}
-
-
+ 
+ 
 def flag_all_tests(tests):
     if not isinstance(tests, list):
         raise ValueError("Tests must be provided as a list.")
     return [flag_test(test) for test in tests]
-
-
+ 
+ 
 # ----------------------------- Explainer Agent -----------------------------
 EXPLAINER_SYSTEM_PROMPT = """You are the Explainer Agent of MedLens AI. Explain laboratory results in simple language.
 Explain only supplied information. Never diagnose or prescribe treatment. Never invent ranges.
@@ -361,10 +357,19 @@ insufficient information for comparison. A normal result does not guarantee good
 Mention clinical context and encourage discussion with a qualified healthcare professional.
 Use the requested language and clear, simple wording.
 """
-
-
+ 
+EXPLAINER_BATCH_SYSTEM_PROMPT = EXPLAINER_SYSTEM_PROMPT + """
+Return valid JSON only, with no text before or after it:
+{"explanations":[{"test_name":"exactly as supplied","explanation":"markdown text"}]}
+"""
+ 
+EXPLAIN_HEADINGS = ("Use these short markdown headings: What this test measures; Understanding your result; "
+                    "Important limitations; What to discuss with your doctor. Do not diagnose or prescribe medication.")
+ 
+ 
 def explain_test(test, language="English"):
-    if language not in ["English", "Urdu"]:
+    """Explain a single test (used on the Explain page and as a fallback)."""
+    if language not in LANGUAGES:
         raise ValueError("Language must be English or Urdu.")
     prompt = f"""Explain this laboratory result in {language}.
 Test: {test.get('test_name', 'Unknown test')}
@@ -372,21 +377,46 @@ Result: {test.get('value', 'Not provided')}
 Unit: {test.get('unit') or 'Not provided'}
 Reference range: {test.get('reference_range') or 'Not provided'}
 Calculated status: {test.get('status', 'Unknown')}
-Use headings: What this test measures; Understanding your result; Important limitations;
-What to discuss with your doctor. Do not diagnose or prescribe medication."""
-    explanation = generate_response(EXPLAINER_SYSTEM_PROMPT, prompt, temperature=0.2, max_tokens=1000)
+{EXPLAIN_HEADINGS}"""
+    explanation = generate_response(EXPLAINER_SYSTEM_PROMPT, prompt, temperature=0.2, max_tokens=1500)
     if not explanation:
         raise ValueError("Explainer Agent returned an empty response.")
     return {"test_name": test.get("test_name", "Unknown test"), "language": language,
             "status": test.get("status", "Unknown"), "explanation": explanation}
-
-
+ 
+ 
 def explain_all_tests(tests, language="English"):
+    """One Groq call for all tests (fast, avoids rate limits). Falls back to per-test calls."""
     if not isinstance(tests, list):
         raise ValueError("Tests must be provided as a list.")
-    return [explain_test(test, language) for test in tests]
-
-
+    if language not in LANGUAGES:
+        raise ValueError("Language must be English or Urdu.")
+    payload = [{"test_name": t.get("test_name"), "value": t.get("value"), "unit": t.get("unit"),
+                "reference_range": t.get("reference_range"), "status": t.get("status", "Unknown")} for t in tests]
+    results = {}
+    try:
+        prompt = (f"Explain each laboratory result below in {language}. Keep each explanation short "
+                  f"(under 120 words). {EXPLAIN_HEADINGS}\n"
+                  f"{json.dumps(payload, ensure_ascii=False, indent=1)}")
+        data = extract_json(generate_response(
+            EXPLAINER_BATCH_SYSTEM_PROMPT, prompt, temperature=0.2,
+            max_tokens=min(8000, 1200 * len(tests) + 1500)))
+        for item in data.get("explanations", []):
+            if isinstance(item, dict) and item.get("test_name") and str(item.get("explanation", "")).strip():
+                results[str(item["test_name"]).strip()] = str(item["explanation"]).strip()
+    except Exception:
+        results = {}
+    output = []
+    for t in tests:
+        name = t.get("test_name", "Unknown test")
+        if name in results:
+            output.append({"test_name": name, "language": language,
+                           "status": t.get("status", "Unknown"), "explanation": results[name]})
+        else:
+            output.append(explain_test(t, language))  # fallback for anything missing
+    return output
+ 
+ 
 # ----------------------------- Doctor Preparation Agent -----------------------------
 DOCTOR_PREP_SYSTEM_PROMPT = """You are the Doctor Preparation Agent of MedLens AI.
 Generate questions and a short factual summary based only on supplied laboratory results.
@@ -394,18 +424,19 @@ Never diagnose, recommend medicines or treatment, or invent symptoms, history or
 Explain uncertainty if reference ranges are missing. Never claim a condition is confirmed.
 Return valid JSON only: {"questions":["Question 1","Question 2"],"summary":"Short factual summary."}
 """
-
-
+ 
+ 
 def prepare_doctor_visit(tests, language="English"):
     if not isinstance(tests, list) or not tests:
         raise ValueError("At least one test result is required.")
-    if language not in ["English", "Urdu"]:
+    if language not in LANGUAGES:
         raise ValueError("Language must be English or Urdu.")
     report_data = [{"test_name": t.get("test_name"), "value": t.get("value"),
                     "unit": t.get("unit"), "reference_range": t.get("reference_range"),
                     "status": t.get("status", "Unknown")} for t in tests]
-    prompt = f"Prepare five relevant doctor questions and a short factual appointment summary in {language}. Use only these results; do not diagnose or prescribe.\n{json.dumps(report_data, ensure_ascii=False, indent=2)}"
-    data = extract_json(generate_response(DOCTOR_PREP_SYSTEM_PROMPT, prompt, temperature=0.2, max_tokens=1500))
+    prompt = (f"Prepare five relevant doctor questions and a short factual appointment summary in {language}. "
+              f"Use only these results; do not diagnose or prescribe.\n{json.dumps(report_data, ensure_ascii=False, indent=2)}")
+    data = extract_json(generate_response(DOCTOR_PREP_SYSTEM_PROMPT, prompt, temperature=0.2, max_tokens=2500))
     questions, summary = data.get("questions", []), data.get("summary", "")
     if not isinstance(questions, list) or not isinstance(summary, str) or not summary.strip():
         raise ValueError("Doctor Preparation Agent returned incomplete information.")
@@ -413,26 +444,19 @@ def prepare_doctor_visit(tests, language="English"):
     if not questions:
         raise ValueError("No doctor questions were generated.")
     return {"success": True, "language": language, "questions": questions, "summary": summary.strip()}
-
-
-def run_medlens_pipeline(report_text, language="English"):
-    if not isinstance(report_text, str) or not report_text.strip():
-        raise ValueError("Please provide valid medical report text.")
-    if language not in ["English", "Urdu"]:
-        raise ValueError("Language must be English or Urdu.")
-    reader_result = read_report(report_text)
-    extracted_tests = reader_result["tests"]
-    if not extracted_tests:
-        raise ValueError("No laboratory tests could be extracted.")
-    flagged_tests = flag_all_tests(extracted_tests)
-    explanations = explain_all_tests(flagged_tests, language=language)
-    doctor_preparation = prepare_doctor_visit(flagged_tests, language=language)
-    return {"success": True, "language": language, "total_tests": len(flagged_tests),
-            "tests": flagged_tests, "explanations": explanations,
-            "doctor_preparation": doctor_preparation,
-            "message": "MedLens AI analysis completed successfully."}
-
-
+ 
+ 
+def run_analysis_pipeline(tests, language="English"):
+    """Runs on the (user-reviewed) tests: Risk Flagger -> Explainer -> Doctor-Prep."""
+    if not tests:
+        raise ValueError("No laboratory tests to analyze.")
+    flagged = flag_all_tests(tests)
+    explanations = explain_all_tests(flagged, language=language)
+    doctor_prep = prepare_doctor_visit(flagged, language=language)
+    return {"language": language, "tests": flagged, "explanations": explanations,
+            "doctor_preparation": doctor_prep}
+ 
+ 
 # ----------------------------- Supabase database operations -----------------------------
 def save_report_to_database(report_name, report_text, original_file_name, analysis):
     sb = get_supabase()
@@ -444,59 +468,82 @@ def save_report_to_database(report_name, report_text, original_file_name, analys
     if not inserted.data:
         raise RuntimeError("Report could not be saved to Supabase.")
     report_id = inserted.data[0]["id"]
-    tests = analysis["tests"]
-    rows = [{"report_id": report_id, "test_name": t.get("test_name"),
-             "value": t.get("value"), "unit": t.get("unit"),
-             "reference_range": t.get("reference_range"),
-             "status": t.get("status", "Unknown")} for t in tests]
+    rows = [{"report_id": report_id, "test_name": t.get("test_name"), "value": t.get("value"),
+             "unit": t.get("unit"), "reference_range": t.get("reference_range"),
+             "status": t.get("status", "Unknown")} for t in analysis["tests"]]
     if rows:
         sb.table("test_results").insert(rows).execute()
     explanations = analysis.get("explanations", [])
-    combined = "\n\n".join(f"{x['test_name']}\n{x['explanation']}" for x in explanations)
-    if combined:
+    if explanations:
+        # Stored as JSON text so each test's explanation can be found again later.
+        packed = json.dumps([{"test_name": x["test_name"], "explanation": x["explanation"]} for x in explanations],
+                            ensure_ascii=False)
         sb.table("explanations").insert({"report_id": report_id,
-            "language": analysis.get("language", "English"), "explanation": combined}).execute()
+                                         "language": analysis.get("language", "English"),
+                                         "explanation": packed}).execute()
     prep = analysis.get("doctor_preparation", {})
     if prep:
-        sb.table("doctor_prep").insert({"report_id": report_id,
-            "questions": prep.get("questions", []), "summary": prep.get("summary", "")}).execute()
+        sb.table("doctor_prep").insert({"report_id": report_id, "questions": prep.get("questions", []),
+                                        "summary": prep.get("summary", "")}).execute()
     return inserted.data[0]
-
-
+ 
+ 
 def load_user_reports():
     sb = get_supabase()
     return (sb.table("reports").select("*")
             .eq("user_id", st.session_state.supabase_user_id)
             .order("uploaded_at", desc=True).execute().data or [])
-
-
-def load_report_details(report_id):
+ 
+ 
+def unpack_explanations(rows):
+    """Turn stored explanation rows back into a flat list of per-test explanations."""
+    items = []
+    for row in rows:
+        try:
+            parsed = json.loads(row.get("explanation") or "")
+        except Exception:
+            continue  # old rows saved in the previous combined-text format are skipped
+        if isinstance(parsed, list):
+            for x in parsed:
+                if isinstance(x, dict) and x.get("test_name"):
+                    items.append({"test_name": x["test_name"], "language": row.get("language", "English"),
+                                  "explanation": x.get("explanation", "")})
+    return items
+ 
+ 
+def load_report_into_session(report):
     sb = get_supabase()
-    report = (sb.table("reports").select("*").eq("id", report_id)
-              .eq("user_id", st.session_state.supabase_user_id).single().execute())
-    tests = sb.table("test_results").select("*").eq("report_id", report_id).execute()
-    explanations = sb.table("explanations").select("*").eq("report_id", report_id).execute()
-    prep = sb.table("doctor_prep").select("*").eq("report_id", report_id).execute()
-    return {"report": report.data, "tests": tests.data or [],
-            "explanations": explanations.data or [], "doctor_prep": prep.data or []}
-
-
-# ----------------------------- Report parsing / UI helpers -----------------------------
+    rid = report["id"]
+    tests = sb.table("test_results").select("*").eq("report_id", rid).execute().data or []
+    expl = sb.table("explanations").select("*").eq("report_id", rid).execute().data or []
+    prep = sb.table("doctor_prep").select("*").eq("report_id", rid).execute().data or []
+    st.session_state.tests = [{"test_name": x.get("test_name"), "value": x.get("value"), "unit": x.get("unit"),
+                               "reference_range": x.get("reference_range"), "status": x.get("status", "Unknown")}
+                              for x in tests]
+    st.session_state.lab_text = report.get("report_text", "") or ""
+    st.session_state.file_name = report.get("original_file_name")
+    st.session_state.active_report = report
+    st.session_state.explanations = unpack_explanations(expl)
+    st.session_state.doctor_preparation = prep[0] if prep else {}
+    st.session_state.checked_questions = {}
+ 
+ 
+# ----------------------------- Helpers -----------------------------
 def extract_report_text(uploaded_file):
     if uploaded_file is None:
         raise ValueError("Please upload a report file.")
     data = uploaded_file.getvalue()
     if len(data) > MAX_FILE_SIZE:
         raise ValueError("File size exceeds the 10 MB limit.")
-    if uploaded_file.name.lower().endswith(".pdf"):
+    name = uploaded_file.name.lower()
+    if name.endswith(".pdf"):
         reader = PdfReader(BytesIO(data))
         if reader.is_encrypted:
             raise ValueError("Password-protected PDFs are not supported.")
-        pages = [p.extract_text() or "" for p in reader.pages]
-        text = "\n".join(pages).strip()
+        text = "\n".join((p.extract_text() or "") for p in reader.pages).strip()
         if not text:
             raise ValueError("No readable text found. This PDF may be scanned or image-based.")
-    elif uploaded_file.name.lower().endswith(".txt"):
+    elif name.endswith(".txt"):
         try:
             text = data.decode("utf-8-sig").strip()
         except UnicodeDecodeError:
@@ -508,38 +555,37 @@ def extract_report_text(uploaded_file):
     if len(text) > MAX_REPORT_CHARACTERS:
         raise ValueError("Report is too long. Maximum supported length is 30000 characters.")
     return text
-
-
-def legacy_tests():
-    return [{"Test": t.get("test_name", "Unknown"), "Value": t.get("value", ""),
-             "Unit": t.get("unit") or "", "Reference": t.get("reference_range") or "Not provided",
-             "Status": t.get("status", "Unknown")} for t in st.session_state.tests]
-
-
-def flag(row):
-    return row.get("Status", "Unknown")
-
-
+ 
+ 
+def format_date(value):
+    if not value:
+        return ""
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).strftime("%d %b %Y, %H:%M")
+    except Exception:
+        return str(value)[:16]
+ 
+ 
 def status_html(status):
     label = "Within supplied range" if status == "Normal" else status
     return f'<span class="status {"ok" if status == "Normal" else ""}">{label}</span>'
-
-
+ 
+ 
 def current_tests():
     return st.session_state.get("tests", [])
-
-
+ 
+ 
 def go(page):
     st.session_state.page = page
     st.rerun()
-
-
+ 
+ 
 def logo():
     st.markdown("""<div class="brand"><div class="brand-mark">⌕</div>
       <div>Med<span style="color:#e6bd52">Lens</span> <em>AI</em>
       <small>Your personal lab report assistant</small></div></div>""", unsafe_allow_html=True)
-
-
+ 
+ 
 def header(page_title):
     st.markdown('<div class="brandbar">', unsafe_allow_html=True)
     left, right = st.columns([7, 2])
@@ -549,39 +595,40 @@ def header(page_title):
         if st.button("＋  New analysis", key="header_new", use_container_width=True):
             go("New analysis")
     st.markdown('</div>', unsafe_allow_html=True)
-
-
+ 
+ 
+def nav_button(p, icon):
+    active = st.session_state.page == p
+    st.markdown('<div class="sidebar-active">' if active else '<div>', unsafe_allow_html=True)
+    if st.button(f"{icon}   {p}", key="nav_" + p, use_container_width=True,
+                 type="primary" if active else "secondary"):
+        go(p)
+    st.markdown("</div>", unsafe_allow_html=True)
+ 
+ 
 def sidebar():
     with st.sidebar:
         logo()
         st.markdown("<div class='sidebar-section-label'>WORKSPACE</div>", unsafe_allow_html=True)
-        primary = [("Dashboard", "⌂"), ("New analysis", "＋"), ("My reports", "▤"), ("AI agents", "✧")]
         st.markdown("<div class='sidebar-nav'>", unsafe_allow_html=True)
-        for p, ic in primary:
-            st.markdown('<div class="sidebar-active">' if st.session_state.page == p else '<div>', unsafe_allow_html=True)
-            if st.button(f"{ic}   {p}", key="nav_" + p, use_container_width=True,
-                         type="primary" if st.session_state.page == p else "secondary"):
-                go(p)
-            st.markdown("</div>", unsafe_allow_html=True)
+        for p, ic in [("Dashboard", "⌂"), ("New analysis", "＋"), ("My reports", "▤"), ("AI agents", "✧")]:
+            nav_button(p, ic)
         if st.session_state.tests or st.session_state.reports:
-            st.markdown("<div class='sidebar-divider'></div><div class='sidebar-section-label'>REPORT TOOLS</div>", unsafe_allow_html=True)
-            for p, ic in [("Check what was read", "▧"), ("Your results", "◈"), ("Explain this test", "◎"), ("Doctor preparation", "♡")]:
-                st.markdown('<div class="sidebar-active">' if st.session_state.page == p else '<div>', unsafe_allow_html=True)
-                if st.button(f"{ic}   {p}", key="nav_" + p, use_container_width=True,
-                             type="primary" if st.session_state.page == p else "secondary"):
-                    go(p)
-                st.markdown("</div>", unsafe_allow_html=True)
-        st.markdown("</div><div class='sidebar-divider'></div><div class='sidebar-section-label'>ACCOUNT</div>", unsafe_allow_html=True)
-        st.markdown('<div class="sidebar-nav">', unsafe_allow_html=True)
-        if st.button("⚙   Profile & settings", key="nav_Profile & settings", use_container_width=True,
-                     type="primary" if st.session_state.page == "Profile & settings" else "secondary"):
-            go("Profile & settings")
+            st.markdown("<div class='sidebar-divider'></div><div class='sidebar-section-label'>REPORT TOOLS</div>",
+                        unsafe_allow_html=True)
+            for p, ic in [("Check what was read", "▧"), ("Your results", "◈"),
+                          ("Explain this test", "◎"), ("Doctor preparation", "♡")]:
+                nav_button(p, ic)
+        st.markdown("<div class='sidebar-divider'></div><div class='sidebar-section-label'>ACCOUNT</div>",
+                    unsafe_allow_html=True)
+        nav_button("Profile & settings", "⚙")
         st.markdown("</div>", unsafe_allow_html=True)
         st.markdown("""<div class="sidebar-foot"><div class="sidebar-foot-title">MEDLENS AI · PRIVATE WORKSPACE</div>
           <div class="sidebar-foot-copy">Your reports and helpful tools, together in one calm space.</div>
-          <div style="font-size:10px;color:#87988b;margin-top:8px">Education only · Not a diagnosis</div></div>""", unsafe_allow_html=True)
-
-
+          <div style="font-size:10px;color:#87988b;margin-top:8px">Education only · Not a diagnosis</div></div>""",
+                    unsafe_allow_html=True)
+ 
+ 
 def footer():
     st.markdown("""<div class="footer"><div class="footer-cols">
       <div><b>⌕ &nbsp; MedLens <span class="gold">AI</span></b><span>Helping you walk into your doctor's visit prepared.</span></div>
@@ -589,41 +636,53 @@ def footer():
       <div><b>Help and privacy</b><span>How the agents work</span><span>Privacy and settings</span></div>
       <div><b>Safety first</b><span>Education only. No diagnosis or medicine advice. Discuss every result with a qualified healthcare professional.</span></div>
       </div><div class="big-brand">Med<span style="color:rgba(196,145,16,.24)">Lens</span></div>
-      <hr><div class="small-caption">© 2026 MedLens AI. Educational support, not a diagnosis.</div></div>""", unsafe_allow_html=True)
-
-
+      <hr><div class="small-caption">© 2026 MedLens AI. Educational support, not a diagnosis.</div></div>""",
+                unsafe_allow_html=True)
+ 
+ 
 def analysis_progress(active_step):
     labels = ["Add report", "Review data", "Analyze", "Results"]
     html = '<div class="progress-wrap">'
     for idx, label in enumerate(labels, 1):
         state = 'done' if idx < active_step else ('active' if idx == active_step else '')
         status = '✓ Completed' if idx < active_step else ('● Current step' if idx == active_step else '○ Upcoming')
-        html += f'<div class="progress-step {state}"><div class="progress-num">STEP {idx}</div><div class="progress-name">{label}</div><div class="progress-status">{status}</div></div>'
+        html += (f'<div class="progress-step {state}"><div class="progress-num">STEP {idx}</div>'
+                 f'<div class="progress-name">{label}</div><div class="progress-status">{status}</div></div>')
     st.markdown(html + '</div>', unsafe_allow_html=True)
-
-
+ 
+ 
 def empty_workspace(title, description):
     st.markdown(f"""<div class="card" style="text-align:center;padding:42px 24px;margin:22px 0">
       <div style="font-size:38px;color:#d7ad42;margin-bottom:8px">✧</div><h3 style="margin:8px 0 10px">{title}</h3>
-      <p style="max-width:560px;margin:0 auto;color:#b8c5bb;line-height:1.7">{description}</p></div>""", unsafe_allow_html=True)
+      <p style="max-width:560px;margin:0 auto;color:#b8c5bb;line-height:1.7">{description}</p></div>""",
+                unsafe_allow_html=True)
     if st.button("＋ Add a lab report", type="primary", use_container_width=True):
         go("New analysis")
-
-
+ 
+ 
 def dashboard_welcome():
     st.markdown("""<section class="welcome-hero"><div class="welcome-kicker">MEDLENS AI · PERSONAL HEALTH WORKSPACE</div>
-      <div class="welcome-title">Welcome Back!</div><div class="welcome-subtitle">Your health insights, all in one place.</div></section>""", unsafe_allow_html=True)
-
-
+      <div class="welcome-title">Welcome Back!</div><div class="welcome-subtitle">Your health insights, all in one place.</div></section>""",
+                unsafe_allow_html=True)
+ 
+ 
+def render_explanation(text, language):
+    if language == "Urdu":
+        st.markdown(f"<div dir='rtl' style='text-align:right;line-height:2'>\n\n{text}\n\n</div>",
+                    unsafe_allow_html=True)
+    else:
+        st.markdown(text)
+ 
+ 
 # ----------------------------- Session initialization -----------------------------
-DEFAULTS = {"page": "Dashboard", "lab_text": "", "file_name": None, "tests": [],
+DEFAULTS = {"page": "Dashboard", "lab_text": "", "file_name": None, "last_uploaded": None, "tests": [],
             "explanations": [], "doctor_preparation": {}, "reports": [], "active_report": None,
             "display_name": "Guest", "language": "English", "checked_questions": {},
-            "notes": "", "explain_test": "", "analysis_complete": False}
-for key, value in DEFAULTS.items():
-    if key not in st.session_state:
-        st.session_state[key] = value
-
+            "notes": "", "explain_test": "", "flash": None, "auth_error": None}
+for _key, _value in DEFAULTS.items():
+    if _key not in st.session_state:
+        st.session_state[_key] = _value
+ 
 # Anonymous Supabase identity is created automatically; no login/signup screen.
 try:
     get_supabase()
@@ -633,21 +692,22 @@ try:
         st.session_state.reports_loaded = True
 except Exception as auth_exc:
     st.session_state.auth_error = str(auth_exc)
-
+ 
 page = st.session_state.page
-TITLES = {"Dashboard": "Dashboard with results", "New analysis": "Add your lab report",
+TITLES = {"Dashboard": "Dashboard", "New analysis": "Add your lab report",
           "Check what was read": "Check what was read", "AI agents": "AI agents at work",
           "Your results": "Your results", "Explain this test": "Explain this test",
           "Doctor preparation": "Doctor preparation", "My reports": "My reports",
           "Profile & settings": "Profile and settings"}
 header(TITLES.get(page, page))
 sidebar()
-
+ 
 if st.session_state.auth_error:
-    st.warning("Supabase anonymous session is not ready. Check your Supabase URL/key and that Anonymous Sign-Ins are enabled. Database saving and report history will be unavailable until connected.")
+    st.warning("Supabase anonymous session is not ready. Check your Supabase URL/key and that Anonymous "
+               "Sign-Ins are enabled. Saving and report history are unavailable until connected.")
     with st.expander("Connection details"):
         st.code(st.session_state.auth_error)
-
+ 
 # ----------------------------- Pages -----------------------------
 if page == "Dashboard":
     dashboard_welcome()
@@ -655,76 +715,105 @@ if page == "Dashboard":
     if not tests:
         st.markdown("""<div class="card" style="text-align:center;padding:36px 24px;margin-top:14px">
           <div style="font-size:34px;color:#c69a2c;margin-bottom:10px">＋</div><h3>No reports added</h3>
-          <p style="max-width:520px;margin:0 auto;color:#c1cec3;line-height:1.75">Upload a lab report to unlock your extracted values, explanations and report tools.</p></div>""", unsafe_allow_html=True)
-        if st.button("＋  Add lab report", type="primary", use_container_width=True): go("New analysis")
+          <p style="max-width:520px;margin:0 auto;color:#c1cec3;line-height:1.75">Upload a lab report to unlock your extracted values, explanations and report tools.</p></div>""",
+                    unsafe_allow_html=True)
+        if st.button("＋  Add lab report", type="primary", use_container_width=True):
+            go("New analysis")
     else:
         total = len(tests)
         normal = sum(t.get("status") == "Normal" for t in tests)
         metrics = [("▤", str(len(st.session_state.reports)), "Reports"), ("▦", str(total), "Tests in latest"),
-                   ("✓", str(normal), "Within range"), ("▱", str(total-normal), "To discuss")]
-        cols = st.columns(4)
-        for c, (ic, number, label) in zip(cols, metrics):
-            with c: st.markdown(f'<div class="metric"><div class="muted">{ic}</div><div class="num">{number}</div><div>{label}</div></div>', unsafe_allow_html=True)
-        st.markdown(f'<div class="card tight"><b>Latest report at a glance</b><div class="muted">{normal} of {total} tests within supplied range</div></div>', unsafe_allow_html=True)
+                   ("✓", str(normal), "Within range"), ("▱", str(total - normal), "To discuss")]
+        for c, (ic, number, label) in zip(st.columns(4), metrics):
+            with c:
+                st.markdown(f'<div class="metric"><div class="muted">{ic}</div><div class="num">{number}</div><div>{label}</div></div>',
+                            unsafe_allow_html=True)
+        st.markdown(f'<div class="card tight"><b>Latest report at a glance</b><div class="muted">{normal} of {total} tests within supplied range</div></div>',
+                    unsafe_allow_html=True)
         st.markdown("**Latest report values**")
         for t in tests:
-            st.markdown(f'<div class="card tight"><b>{t.get("test_name")}</b> &nbsp; {t.get("value")} {t.get("unit") or ""} &nbsp; {status_html(t.get("status", "Unknown"))}<div class="muted">Reference range: {t.get("reference_range") or "Not provided"}</div></div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="card tight"><b>{t.get("test_name")}</b> &nbsp; {t.get("value")} {t.get("unit") or ""} &nbsp; {status_html(t.get("status", "Unknown"))}<div class="muted">Reference range: {t.get("reference_range") or "Not provided"}</div></div>',
+                        unsafe_allow_html=True)
         st.markdown("## Your AI team")
-        cols = st.columns(4)
-        for c, (ic, name, desc) in zip(cols, [("▣", "Reader", "Extracts test names, values and ranges"), ("▱", "Explainer", "Explains in simple English and Urdu"), ("⚑", "Risk Flagger", "Compares values with supplied ranges"), ("♧", "Doctor-Prep", "Writes questions and a summary")]):
-            with c: st.markdown(f'<div class="card tight"><div class="gold">{ic}</div><b>{name}</b><p class="muted">{desc}</p></div>', unsafe_allow_html=True)
-        if st.button("View results", type="primary"): go("Your results")
+        agents = [("▣", "Reader", "Extracts test names, values and ranges"),
+                  ("▱", "Explainer", "Explains in simple English and Urdu"),
+                  ("⚑", "Risk Flagger", "Compares values with supplied ranges"),
+                  ("♧", "Doctor-Prep", "Writes questions and a summary")]
+        for c, (ic, name, desc) in zip(st.columns(4), agents):
+            with c:
+                st.markdown(f'<div class="card tight"><div class="gold">{ic}</div><b>{name}</b><p class="muted">{desc}</p></div>',
+                            unsafe_allow_html=True)
+        if st.button("View results", type="primary"):
+            go("Your results")
     st.markdown("## Recent reports")
+    if not st.session_state.reports:
+        st.markdown('<div class="card tight">No saved reports yet.</div>', unsafe_allow_html=True)
     for i, report in enumerate(st.session_state.reports[:4]):
         a, b = st.columns([5, 1])
-        with a: st.markdown(f'<div class="card tight"><b>{report.get("report_name", "Medical report")}</b> &nbsp; {report.get("uploaded_at", "")}</div>', unsafe_allow_html=True)
+        with a:
+            st.markdown(f'<div class="card tight"><b>{report.get("report_name", "Medical report")}</b> &nbsp; <span class="muted">{format_date(report.get("uploaded_at"))}</span></div>',
+                        unsafe_allow_html=True)
         with b:
             if st.button("Open", key=f"dash_open_{i}"):
                 try:
-                    details = load_report_details(report["id"])
-                    st.session_state.tests = [{"test_name": x.get("test_name"), "value": x.get("value"), "unit": x.get("unit"), "reference_range": x.get("reference_range"), "status": x.get("status", "Unknown")} for x in details["tests"]]
-                    st.session_state.active_report = report
-                    st.session_state.explanations = details["explanations"]
-                    st.session_state.doctor_preparation = details["doctor_prep"][0] if details["doctor_prep"] else {}
+                    load_report_into_session(report)
                     go("Your results")
-                except Exception as exc: st.error(f"Could not open report: {exc}")
-
+                except Exception as exc:
+                    st.error(f"Could not open report: {exc}")
+ 
 elif page == "New analysis":
     analysis_progress(1)
     st.title("New analysis")
     st.markdown("Add your lab report to begin. We will extract the values so you can review them before viewing results.")
-    st.markdown('<div class="card" style="border:1px dashed rgba(198,154,44,.62);text-align:center;padding:22px">**Upload a PDF or TXT report, or paste the report text below.**<div class="muted">Text-based PDFs are supported. Scanned/image-only PDFs may need OCR.</div></div>', unsafe_allow_html=True)
+    st.markdown('<div class="card" style="border:1px dashed rgba(198,154,44,.62);text-align:center;padding:22px">**Upload a PDF or TXT report, or paste the report text below.**<div class="muted">Text-based PDFs are supported. Scanned/image-only PDFs may need OCR.</div></div>',
+                unsafe_allow_html=True)
+ 
+    # The text area's own state lives in "lab_text_input". Streamlit deletes a widget's state when you
+    # leave the page, so we restore it from the permanent "lab_text" before drawing the widget.
+    if "lab_text_input" not in st.session_state:
+        st.session_state["lab_text_input"] = st.session_state.lab_text
+ 
     uploaded = st.file_uploader("Choose a PDF or TXT file", type=["pdf", "txt"], label_visibility="collapsed")
-    if uploaded:
+    upload_id = f"{uploaded.name}:{uploaded.size}" if uploaded else None
+    if uploaded and st.session_state.last_uploaded != upload_id:
         try:
-            st.session_state.lab_text = extract_report_text(uploaded)
+            st.session_state["lab_text_input"] = extract_report_text(uploaded)  # set BEFORE the text area is drawn
             st.session_state.file_name = uploaded.name
+            st.session_state.last_uploaded = upload_id
             st.success("Report text extracted. Please review it below.")
-        except Exception as exc: st.error(f"Could not read this file: {exc}")
+        except Exception as exc:
+            st.session_state.last_uploaded = None
+            st.error(f"Could not read this file: {exc}")
+ 
     st.write("Or paste the report text below.")
-    st.session_state.lab_text = st.text_area(
-    "Lab report text",
-    value=st.session_state.lab_text,
-    height=205,
-    label_visibility="collapsed",
-    key="lab_text_input",
-)
+    st.text_area("Lab report text", height=205, label_visibility="collapsed", key="lab_text_input")
+    st.session_state.lab_text = st.session_state["lab_text_input"]  # keep a permanent copy
     st.caption("Privacy: use demo or de-identified reports. Anonymous Supabase authentication is used; no account form is required.")
+ 
     a, b = st.columns([1, 2])
     with a:
-        if st.button("← Back to dashboard", use_container_width=True): go("Dashboard")
+        if st.button("← Back to dashboard", use_container_width=True):
+            go("Dashboard")
     with b:
         if st.button("Continue · Review extracted data", type="primary", use_container_width=True):
-            if not st.session_state.lab_text.strip(): st.error("Please upload or paste a report first.")
+            if not st.session_state.lab_text.strip():
+                st.error("Please upload or paste a report first.")
             else:
                 try:
                     with st.spinner("Reader Agent is extracting the laboratory results..."):
                         reader_data = read_report(st.session_state.lab_text)
                     st.session_state.tests = reader_data["tests"]
-                    if not st.session_state.tests: st.error("No laboratory tests could be extracted. Check the report text.")
-                    else: go("Check what was read")
-                except Exception as exc: st.error(f"Reader Agent could not process this report: {exc}")
-
+                    st.session_state.explanations = []
+                    st.session_state.doctor_preparation = {}
+                    st.session_state.checked_questions = {}
+                    st.session_state.active_report = None
+                    if not st.session_state.tests:
+                        st.error("No laboratory tests could be extracted. Check the report text.")
+                    else:
+                        go("Check what was read")
+                except Exception as exc:
+                    st.error(f"Reader Agent could not process this report: {exc}")
+ 
 elif page == "Check what was read":
     analysis_progress(2)
     st.title("Check what was read")
@@ -733,71 +822,106 @@ elif page == "Check what was read":
     else:
         st.markdown('<div class="card"><span class="muted">Extracted report text</span></div>', unsafe_allow_html=True)
         st.code(st.session_state.lab_text, language=None)
-        st.markdown('<div class="card">**Review extracted values**', unsafe_allow_html=True)
-        editor_rows = [{"Test": t.get("test_name", ""), "Value": str(t.get("value", "")), "Unit": t.get("unit") or "", "Reference range": t.get("reference_range") or ""} for t in st.session_state.tests]
-        edited = st.data_editor(editor_rows, use_container_width=True, hide_index=True, key="review_editor")
-        st.markdown('</div>', unsafe_allow_html=True)
+        st.markdown("**Review extracted values** (you can edit, add or delete rows)")
+        editor_rows = [{"Test": t.get("test_name", ""), "Value": str(t.get("value", "")),
+                        "Unit": t.get("unit") or "", "Reference range": t.get("reference_range") or ""}
+                       for t in st.session_state.tests]
+        edited = st.data_editor(editor_rows, num_rows="dynamic", use_container_width=True,
+                                hide_index=True, key="review_editor")
         if st.button("Continue · Analyze report", type="primary", use_container_width=True):
-            st.session_state.tests = [{"test_name": str(r["Test"]).strip(), "value": str(r["Value"]).strip(), "unit": r.get("Unit") or None, "reference_range": r.get("Reference range") or None} for r in edited if str(r.get("Test", "")).strip() and str(r.get("Value", "")).strip()]
-            if st.session_state.tests: go("AI agents")
-            else: st.error("Add at least one test first.")
-
+            cleaned = []
+            for r in edited:
+                test_name, value = str(r.get("Test") or "").strip(), str(r.get("Value") or "").strip()
+                if test_name and value:
+                    cleaned.append({"test_name": test_name, "value": value,
+                                    "unit": (r.get("Unit") or "").strip() or None,
+                                    "reference_range": (r.get("Reference range") or "").strip() or None})
+            if cleaned:
+                st.session_state.tests = cleaned
+                go("AI agents")
+            else:
+                st.error("Add at least one test first.")
+ 
 elif page == "AI agents":
     analysis_progress(3)
     st.title("Your agent team")
-    st.write("Your report is processed by four AI agents. Range checks use only the reference intervals supplied in your report.")
-    cols = st.columns(4)
-    for c, (ic, name, desc) in zip(cols, [("▣", "Reader", "Extracts report values"), ("▱", "Explainer", "Explains each result"), ("⚑", "Risk Flagger", "Checks supplied ranges"), ("♧", "Doctor-Prep", "Prepares doctor questions")]):
-        with c: st.markdown(f'<div class="card" style="min-height:175px"><div class="gold">{ic}</div><b>{name}</b><p class="muted">{desc}</p><small>Ready</small></div>', unsafe_allow_html=True)
-    st.markdown('<div class="card"><b>Processing overview</b><p class="muted">The agents work from your supplied report. Missing reference ranges are marked Unknown; the system does not diagnose.</p></div>', unsafe_allow_html=True)
-    report_name = st.text_input("Report name", value=f"Lab report · {datetime.now().strftime('%d %b %Y')}", max_chars=100)
-    if st.button("Run all agents · Save report", type="primary", use_container_width=True):
-        try:
-            with st.spinner("All four agents are analyzing your report. This may take a moment..."):
-                analysis = run_medlens_pipeline(st.session_state.lab_text, st.session_state.language)
-                saved = save_report_to_database(report_name.strip() or "Medical report", st.session_state.lab_text, st.session_state.file_name, analysis)
-            st.session_state.tests = analysis["tests"]
-            st.session_state.explanations = analysis["explanations"]
-            st.session_state.doctor_preparation = analysis["doctor_preparation"]
-            st.session_state.active_report = saved
-            st.session_state.analysis_complete = True
-            st.session_state.reports = load_user_reports()
-            st.success("Analysis completed and report saved securely.")
-            go("Your results")
-        except Exception as exc:
-            st.error(f"Analysis or saving failed: {exc}")
-
+    st.write("Your report is processed by four agents. Range checks use only the reference intervals supplied in your report.")
+    agents = [("▣", "Reader", "Extracts report values"), ("▱", "Explainer", "Explains each result"),
+              ("⚑", "Risk Flagger", "Checks supplied ranges"), ("♧", "Doctor-Prep", "Prepares doctor questions")]
+    for c, (ic, name, desc) in zip(st.columns(4), agents):
+        with c:
+            st.markdown(f'<div class="card" style="min-height:175px"><div class="gold">{ic}</div><b>{name}</b><p class="muted">{desc}</p><small>Ready</small></div>',
+                        unsafe_allow_html=True)
+    st.markdown('<div class="card"><b>Processing overview</b><p class="muted">The agents work from the values you reviewed. Missing reference ranges are marked Unknown; the system does not diagnose.</p></div>',
+                unsafe_allow_html=True)
+    if not current_tests():
+        empty_workspace("Nothing to analyze yet", "Add a report and review its values first.")
+    else:
+        st.write("Explanation language")
+        st.session_state.language = st.selectbox(
+            "Explanation language", LANGUAGES, index=LANGUAGES.index(st.session_state.language),
+            label_visibility="collapsed", key="agents_language")
+        report_name = st.text_input("Report name", value=f"Lab report · {datetime.now().strftime('%d %b %Y')}", max_chars=100)
+        if st.button("Run all agents · Save report", type="primary", use_container_width=True):
+            try:
+                with st.spinner("The agents are analyzing your report. This may take a moment..."):
+                    analysis = run_analysis_pipeline(current_tests(), st.session_state.language)
+                st.session_state.tests = analysis["tests"]
+                st.session_state.explanations = analysis["explanations"]
+                st.session_state.doctor_preparation = analysis["doctor_preparation"]
+                st.session_state.checked_questions = {}
+                try:
+                    with st.spinner("Saving your report..."):
+                        saved = save_report_to_database(report_name.strip() or "Medical report",
+                                                        st.session_state.lab_text, st.session_state.file_name, analysis)
+                    st.session_state.active_report = saved
+                    st.session_state.reports = load_user_reports()
+                    st.session_state.flash = ("success", "Analysis completed and report saved securely.")
+                except Exception as save_exc:
+                    st.session_state.flash = ("warning", f"Analysis finished, but the report could not be saved: {save_exc}")
+                go("Your results")
+            except Exception as exc:
+                st.error(f"Analysis failed: {exc}")
+ 
 elif page == "Your results":
     analysis_progress(4)
     st.title("Your results")
+    if st.session_state.flash:
+        kind, message = st.session_state.flash
+        getattr(st, kind)(message)
+        st.session_state.flash = None
     tests = current_tests()
     if not tests:
         empty_workspace("No results to display", "Your results will appear here after you upload a report and review its extracted values.")
+    elif not any("status" in t for t in tests):
+        empty_workspace("Report not analyzed yet", "Run the agents first to see results and statuses.")
     else:
-        cols = st.columns(4)
         counts = {s: sum(t.get("status", "Unknown") == s for t in tests) for s in ["Low", "Normal", "High", "Unknown"]}
-        for c, (label, count) in zip(cols, [("Low", counts["Low"]), ("Normal", counts["Normal"]), ("High", counts["High"]), ("Unknown", counts["Unknown"])]):
-            with c: st.markdown(f'<div class="metric"><div class="num">{count}</div><div>{label}</div></div>', unsafe_allow_html=True)
+        for c, (label, count) in zip(st.columns(4), counts.items()):
+            with c:
+                st.markdown(f'<div class="metric"><div class="num">{count}</div><div>{label}</div></div>', unsafe_allow_html=True)
         for i, test in enumerate(tests):
-            st.markdown(f'<div class="card"><b>{test.get("test_name")}</b><h3>{test.get("value")} {test.get("unit") or ""}</h3><p class="muted">Lab range: {test.get("reference_range") or "Not provided"}</p>{status_html(test.get("status", "Unknown"))}<p class="muted">{test.get("status_reason", "")}</p></div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="card"><b>{test.get("test_name")}</b><h3>{test.get("value")} {test.get("unit") or ""}</h3><p class="muted">Lab range: {test.get("reference_range") or "Not provided"}</p>{status_html(test.get("status", "Unknown"))}<p class="muted">{test.get("status_reason", "")}</p></div>',
+                        unsafe_allow_html=True)
             if st.button("Explain this", key=f"explain_{i}", use_container_width=True):
                 st.session_state.explain_test = test.get("test_name")
                 go("Explain this test")
         a, b = st.columns(2)
         with a:
-            if st.button("Prepare for doctor", type="primary", use_container_width=True): go("Doctor preparation")
+            if st.button("Prepare for doctor", type="primary", use_container_width=True):
+                go("Doctor preparation")
         with b:
-            if st.button("Full report", use_container_width=True): go("My reports")
-
+            if st.button("Full report", use_container_width=True):
+                go("My reports")
+ 
 elif page == "Explain this test":
     tests = current_tests()
     if not tests:
         st.title("Explain this test")
         empty_workspace("No test selected", "Add a lab report first.")
     else:
-        chosen = st.session_state.explain_test or tests[0].get("test_name")
         names = [t.get("test_name") for t in tests]
-        if chosen not in names: chosen = names[0]
+        chosen = st.session_state.explain_test if st.session_state.explain_test in names else names[0]
         chosen = st.selectbox("Choose a test", names, index=names.index(chosen))
         st.session_state.explain_test = chosen
         row = next(t for t in tests if t.get("test_name") == chosen)
@@ -806,29 +930,34 @@ elif page == "Explain this test":
         with c1:
             if st.button("English"):
                 st.session_state.language = "English"
-                go("Explain this test")
+                st.rerun()
         with c2:
             if st.button("اردو"):
                 st.session_state.language = "Urdu"
-                go("Explain this test")
-        with c3: st.markdown(status_html(row.get("status", "Unknown")), unsafe_allow_html=True)
-        explanation = next((x for x in st.session_state.explanations if x.get("test_name") == chosen and x.get("language") == st.session_state.language), None)
+                st.rerun()
+        with c3:
+            st.markdown(status_html(row.get("status", "Unknown")), unsafe_allow_html=True)
+        language = st.session_state.language
+        explanation = next((x for x in st.session_state.explanations
+                            if x.get("test_name") == chosen and x.get("language") == language), None)
         if explanation:
             st.markdown('<div class="card">', unsafe_allow_html=True)
-            if st.session_state.language == "Urdu": st.markdown(f"<div dir='rtl' style='text-align:right;line-height:2'>{explanation.get('explanation','')}</div>", unsafe_allow_html=True)
-            else: st.markdown(explanation.get("explanation", ""))
+            render_explanation(explanation.get("explanation", ""), language)
             st.markdown('</div>', unsafe_allow_html=True)
         else:
-            if st.button("Generate explanation", type="primary"):
+            st.info(f"No {language} explanation yet for this test.")
+            if st.button(f"Generate {language} explanation", type="primary"):
                 try:
                     with st.spinner("Explainer Agent is preparing a clear explanation..."):
-                        explanation = explain_test(row, st.session_state.language)
-                    st.session_state.explanations.append(explanation)
+                        new_item = explain_test(row, language)
+                    st.session_state.explanations.append(new_item)
                     st.rerun()
-                except Exception as exc: st.error(f"Could not generate explanation: {exc}")
+                except Exception as exc:
+                    st.error(f"Could not generate explanation: {exc}")
         st.caption("Educational information only. Laboratory results must be interpreted with your clinical context by a qualified healthcare professional.")
-        if st.button("Back to results"): go("Your results")
-
+        if st.button("Back to results"):
+            go("Your results")
+ 
 elif page == "Doctor preparation":
     tests = current_tests()
     if not tests:
@@ -838,95 +967,103 @@ elif page == "Doctor preparation":
         st.markdown('<div class="notice">Take this page with you and tick each question as you ask it.</div>', unsafe_allow_html=True)
         st.title("Doctor preparation")
         prep = st.session_state.doctor_preparation or {}
-        questions = prep.get("questions", [])
+        questions = prep.get("questions", []) or []
         if not questions:
             if st.button("Generate doctor questions", type="primary"):
                 try:
                     with st.spinner("Doctor Preparation Agent is preparing your appointment notes..."):
-                        st.session_state.doctor_preparation = prepare_doctor_visit(tests, st.session_state.language)
+                        st.session_state.doctor_preparation = prepare_doctor_visit(flag_all_tests(tests), st.session_state.language)
                     st.rerun()
-                except Exception as exc: st.error(f"Could not prepare doctor questions: {exc}")
+                except Exception as exc:
+                    st.error(f"Could not prepare doctor questions: {exc}")
         else:
-            st.markdown('<div class="card"><b>Questions to ask</b>', unsafe_allow_html=True)
+            st.markdown("**Questions to ask**")
             for i, question in enumerate(questions):
-                checked = st.checkbox(question, value=st.session_state.checked_questions.get(question, False), key=f"doctor_q_{i}")
-                st.session_state.checked_questions[question] = checked
-            st.markdown('</div>', unsafe_allow_html=True)
-            st.markdown('<div class="card"><b>Appointment summary</b>', unsafe_allow_html=True)
+                st.session_state.checked_questions[question] = st.checkbox(
+                    question, value=st.session_state.checked_questions.get(question, False), key=f"doctor_q_{i}")
+            st.markdown("**Appointment summary**")
             st.write(prep.get("summary", ""))
-            st.markdown('</div>', unsafe_allow_html=True)
-        st.markdown('<div class="card"><b>Observations</b>', unsafe_allow_html=True)
+        st.markdown("**Observations**")
         for t in tests:
-            st.markdown(f"• {t.get('test_name')}: {t.get('value')} {t.get('unit') or ''} (range {t.get('reference_range') or 'not provided'}) &nbsp; {status_html(t.get('status', 'Unknown'))}", unsafe_allow_html=True)
-        st.markdown('</div>', unsafe_allow_html=True)
+            st.markdown(f"• {t.get('test_name')}: {t.get('value')} {t.get('unit') or ''} (range {t.get('reference_range') or 'not provided'}) &nbsp; {status_html(t.get('status', 'Unknown'))}",
+                        unsafe_allow_html=True)
         st.write("Your appointment notes")
-        st.session_state.notes = st.text_area("Appointment notes", value=st.session_state.notes, height=110, label_visibility="collapsed", key="appointment_notes")
-        buff = BytesIO()
+        st.text_area("Appointment notes", height=110, label_visibility="collapsed", key="notes")
         try:
             from reportlab.lib.pagesizes import letter
             from reportlab.pdfgen import canvas
+            buff = BytesIO()
             pdf = canvas.Canvas(buff, pagesize=letter)
             y = 750
-            pdf.setFont("Helvetica-Bold", 18); pdf.drawString(50, y, "MedLens AI — Doctor preparation"); y -= 35
-            pdf.setFont("Helvetica", 10); pdf.drawString(50, y, "Educational summary — discuss results with a qualified healthcare professional."); y -= 28
+            pdf.setFont("Helvetica-Bold", 18); pdf.drawString(50, y, "MedLens AI - Doctor preparation"); y -= 35
+            pdf.setFont("Helvetica", 10)
+            pdf.drawString(50, y, "Educational summary - discuss results with a qualified healthcare professional."); y -= 28
             for t in tests:
-                if y < 70: pdf.showPage(); y = 750
+                if y < 70:
+                    pdf.showPage(); y = 750; pdf.setFont("Helvetica", 10)
                 line = f"{t.get('test_name')}: {t.get('value')} {t.get('unit') or ''} | Range: {t.get('reference_range') or 'Not provided'} | {t.get('status', 'Unknown')}"
                 pdf.drawString(50, y, line[:110]); y -= 18
             y -= 10; pdf.setFont("Helvetica-Bold", 12); pdf.drawString(50, y, "Questions to ask"); y -= 22
             pdf.setFont("Helvetica", 10)
             for q in questions:
-                if y < 70: pdf.showPage(); y = 750
-                pdf.drawString(55, y, ("[x] " if st.session_state.checked_questions.get(q) else "[ ] ") + q[:100]); y -= 17
+                if y < 70:
+                    pdf.showPage(); y = 750; pdf.setFont("Helvetica", 10)
+                mark = "[x] " if st.session_state.checked_questions.get(q) else "[ ] "
+                pdf.drawString(55, y, (mark + q)[:105]); y -= 17
             y -= 10; pdf.setFont("Helvetica-Bold", 12); pdf.drawString(50, y, "Appointment notes"); y -= 20
             pdf.setFont("Helvetica", 10)
-            for line in st.session_state.notes.splitlines() or [""]:
-                if y < 70: pdf.showPage(); y = 750
+            for line in (st.session_state.notes or "").splitlines() or [""]:
+                if y < 70:
+                    pdf.showPage(); y = 750; pdf.setFont("Helvetica", 10)
                 pdf.drawString(50, y, line[:105]); y -= 15
             pdf.save(); buff.seek(0)
-            st.download_button("Download PDF", data=buff, file_name="MedLens_doctor_preparation.pdf", mime="application/pdf", use_container_width=True)
+            st.caption("The PDF uses the English alphabet only; Urdu text may not print correctly in it.")
+            st.download_button("Download PDF", data=buff, file_name="MedLens_doctor_preparation.pdf",
+                               mime="application/pdf", use_container_width=True)
         except Exception as exc:
             st.warning(f"PDF export unavailable: {exc}")
-
+ 
 elif page == "My reports":
     st.markdown('<div class="notice">Keep old reports to show your doctor what changed.</div>', unsafe_allow_html=True)
     st.title("My reports")
     search = st.text_input("Search name or date", placeholder="Search name or date")
     reports = st.session_state.reports
-    if not reports: empty_workspace("No saved reports yet", "Reports you add and save will appear here. Nothing has been preloaded.")
+    if not reports:
+        empty_workspace("No saved reports yet", "Reports you add and save will appear here. Nothing has been preloaded.")
     for i, report in enumerate(reports):
         name = report.get("report_name", "Medical report")
-        date = report.get("uploaded_at", "")
-        if search and search.lower() not in f"{name} {date}".lower(): continue
+        date = format_date(report.get("uploaded_at"))
+        if search and search.lower() not in f"{name} {date}".lower():
+            continue
         a, b, c = st.columns([4, 2, 1])
-        with a: st.markdown(f'<div class="card tight"><b>{name}</b></div>', unsafe_allow_html=True)
-        with b: st.markdown(f'<div style="padding-top:14px;color:#bac5bb">{date}</div>', unsafe_allow_html=True)
+        with a:
+            st.markdown(f'<div class="card tight"><b>{name}</b></div>', unsafe_allow_html=True)
+        with b:
+            st.markdown(f'<div style="padding-top:14px;color:#bac5bb">{date}</div>', unsafe_allow_html=True)
         with c:
             if st.button("Open", key=f"report_open_{i}"):
                 try:
-                    details = load_report_details(report["id"])
-                    st.session_state.tests = [{"test_name": x.get("test_name"), "value": x.get("value"), "unit": x.get("unit"), "reference_range": x.get("reference_range"), "status": x.get("status", "Unknown")} for x in details["tests"]]
-                    st.session_state.lab_text = report.get("report_text", "")
-                    st.session_state.active_report = report
-                    st.session_state.explanations = details["explanations"]
-                    st.session_state.doctor_preparation = details["doctor_prep"][0] if details["doctor_prep"] else {}
+                    load_report_into_session(report)
                     go("Your results")
-                except Exception as exc: st.error(f"Could not open report: {exc}")
-
+                except Exception as exc:
+                    st.error(f"Could not open report: {exc}")
+ 
 elif page == "Profile & settings":
     st.markdown('<div class="notice">Choose your name and explanation language.</div>', unsafe_allow_html=True)
     st.title("Profile and settings")
-    st.markdown('<div class="card">', unsafe_allow_html=True)
     st.write("Display name")
     st.session_state.display_name = st.text_input("Display name", value=st.session_state.display_name, label_visibility="collapsed")
     st.write("Explanation language")
-    st.session_state.language = st.selectbox("Explanation language", ["English", "Urdu"], index=0 if st.session_state.language == "English" else 1, label_visibility="collapsed")
+    st.session_state.language = st.selectbox("Explanation language", LANGUAGES,
+                                             index=LANGUAGES.index(st.session_state.language),
+                                             label_visibility="collapsed", key="settings_language")
     st.caption("Your workspace uses an anonymous Supabase session. No email/password login or signup is required.")
     if st.button("Refresh my reports"):
         try:
             st.session_state.reports = load_user_reports()
             st.success("Reports refreshed from Supabase.")
-        except Exception as exc: st.error(f"Could not refresh reports: {exc}")
-    st.markdown('</div>', unsafe_allow_html=True)
-
+        except Exception as exc:
+            st.error(f"Could not refresh reports: {exc}")
+ 
 footer()
+ 
