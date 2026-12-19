@@ -702,7 +702,13 @@ elif page == "New analysis":
             st.success("Report text extracted. Please review it below.")
         except Exception as exc: st.error(f"Could not read this file: {exc}")
     st.write("Or paste the report text below.")
-    st.text_area("Lab report text", height=205, label_visibility="collapsed", key="lab_text")
+    st.session_state.lab_text = st.text_area(
+    "Lab report text",
+    value=st.session_state.lab_text,
+    height=205,
+    label_visibility="collapsed",
+    key="lab_text_input",
+)
     st.caption("Privacy: use demo or de-identified reports. Anonymous Supabase authentication is used; no account form is required.")
     a, b = st.columns([1, 2])
     with a:
