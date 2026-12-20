@@ -1,23 +1,30 @@
+import streamlit as st
 from supabase import create_client
 from config import SUPABASE_URL, SUPABASE_KEY
 
 
-# Create Supabase client once
-supabase = create_client(
-    SUPABASE_URL,
-    SUPABASE_KEY
-)
+def get_client():
+    """One anonymous-signed-in client per browser session."""
+    if "sb_client" not in st.session_state:
+        c = create_client(SUPABASE_URL, SUPABASE_KEY)
+        r = c.auth.sign_in_anonymously()
+        st.session_state.sb_client = c
+        st.session_state.sb_user_id = r.user.id
+    return st.session_state.sb_client
+
+
+class _ClientProxy:
+    """Lets the old `supabase.table(...)` calls keep working unchanged."""
+    def __getattr__(self, name):
+        return getattr(get_client(), name)
+
+
+supabase = _ClientProxy()
 
 
 def get_current_user_id():
-    """Return the authenticated Supabase user ID."""
-
-    session = supabase.auth.get_session()
-
-    if not session or not session.user:
-        raise ValueError("Supabase user is not authenticated.")
-
-    return session.user.id
+    get_client()
+    return st.session_state.sb_user_id
 
 
 def save_report(
