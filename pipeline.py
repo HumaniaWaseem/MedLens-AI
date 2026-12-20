@@ -1,8 +1,18 @@
-
 from agents.reader_agent import read_report
 from agents.risk_flagger_agent import flag_all_tests
 from agents.explainer_agent import explain_all_tests
 from agents.doctor_prep_agent import prepare_doctor_visit
+
+
+def _retry(fn, *args, tries=3, **kwargs):
+    """Agar LLM ka JSON galat aaye (trailing comma wagera) to dobara try karo."""
+    last = None
+    for _ in range(tries):
+        try:
+            return fn(*args, **kwargs)
+        except Exception as e:
+            last = e
+    raise last
 
 
 def run_medlens_pipeline(report_text, language="English"):
@@ -14,7 +24,7 @@ def run_medlens_pipeline(report_text, language="English"):
         raise ValueError("Language must be English or Urdu.")
 
     # STEP 1: Reader Agent
-    reader_result = read_report(report_text)
+    reader_result = _retry(read_report, report_text)
 
     extracted_tests = reader_result["tests"]
 
@@ -22,16 +32,18 @@ def run_medlens_pipeline(report_text, language="English"):
         raise ValueError("No laboratory tests could be extracted.")
 
     # STEP 2: Explainer Agent
-    explanations = explain_all_tests(
+    explanations = _retry(
+        explain_all_tests,
         extracted_tests,
         language=language
     )
 
     # STEP 3: Risk Flagger Agent
-    flagged_tests = flag_all_tests(extracted_tests)
+    flagged_tests = _retry(flag_all_tests, extracted_tests)
 
     # STEP 4: Doctor-Prep Agent
-    doctor_preparation = prepare_doctor_visit(
+    doctor_preparation = _retry(
+        prepare_doctor_visit,
         flagged_tests,
         language=language
     )
