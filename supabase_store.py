@@ -1,8 +1,8 @@
-
 from supabase import create_client
 from config import SUPABASE_URL, SUPABASE_KEY
 
 
+# Create Supabase client once
 supabase = create_client(
     SUPABASE_URL,
     SUPABASE_KEY
@@ -10,7 +10,7 @@ supabase = create_client(
 
 
 def get_current_user_id():
-    """Return authenticated Supabase user ID."""
+    """Return the authenticated Supabase user ID."""
 
     session = supabase.auth.get_session()
 
@@ -27,7 +27,6 @@ def save_report(
 ):
     """Save report text and metadata."""
 
-    supabase = get_supabase_client()
     user_id = get_current_user_id()
 
     result = supabase.table("reports").insert({
@@ -45,8 +44,6 @@ def save_report(
 
 def save_test_results(report_id, tests):
     """Save extracted and checked test results."""
-
-    supabase = get_supabase_client()
 
     rows = []
 
@@ -71,12 +68,14 @@ def save_test_results(report_id, tests):
 
 
 def save_explanation(report_id, language, explanations):
-    """Save combined explanations."""
+    """Save generated explanations."""
 
-    supabase = get_supabase_client()
+    if not explanations:
+        return []
 
     combined_text = "\n\n".join(
-        f"{item['test_name']}\n{item['explanation']}"
+        f"{item.get('test_name', 'Unknown Test')}\n"
+        f"{item.get('explanation', '')}"
         for item in explanations
     )
 
@@ -92,12 +91,16 @@ def save_explanation(report_id, language, explanations):
 def save_doctor_prep(report_id, doctor_preparation):
     """Save doctor questions and appointment summary."""
 
-    supabase = get_supabase_client()
+    if not doctor_preparation:
+        return []
+
+    questions = doctor_preparation.get("questions", [])
+    summary = doctor_preparation.get("summary", "")
 
     result = supabase.table("doctor_prep").insert({
         "report_id": report_id,
-        "questions": doctor_preparation["questions"],
-        "summary": doctor_preparation["summary"]
+        "questions": questions,
+        "summary": summary
     }).execute()
 
     return result.data
@@ -106,7 +109,6 @@ def save_doctor_prep(report_id, doctor_preparation):
 def get_user_reports():
     """Retrieve reports belonging to the authenticated user."""
 
-    supabase = get_supabase_client()
     user_id = get_current_user_id()
 
     result = (
@@ -121,12 +123,12 @@ def get_user_reports():
 
 
 def get_report_details(report_id):
-    """Retrieve a report and its saved analysis."""
+    """Retrieve a report and all of its saved analysis."""
 
-    supabase = get_supabase_client()
     user_id = get_current_user_id()
 
-    report = (
+    # Get report
+    report_result = (
         supabase.table("reports")
         .select("*")
         .eq("id", report_id)
@@ -135,21 +137,24 @@ def get_report_details(report_id):
         .execute()
     )
 
-    tests = (
+    # Get test results
+    tests_result = (
         supabase.table("test_results")
         .select("*")
         .eq("report_id", report_id)
         .execute()
     )
 
-    explanations = (
+    # Get explanations
+    explanations_result = (
         supabase.table("explanations")
         .select("*")
         .eq("report_id", report_id)
         .execute()
     )
 
-    doctor_prep = (
+    # Get doctor preparation
+    doctor_prep_result = (
         supabase.table("doctor_prep")
         .select("*")
         .eq("report_id", report_id)
@@ -157,8 +162,8 @@ def get_report_details(report_id):
     )
 
     return {
-        "report": report.data,
-        "tests": tests.data,
-        "explanations": explanations.data,
-        "doctor_prep": doctor_prep.data
+        "report": report_result.data,
+        "tests": tests_result.data,
+        "explanations": explanations_result.data,
+        "doctor_prep": doctor_prep_result.data
     }
