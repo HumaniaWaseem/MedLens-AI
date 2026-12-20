@@ -223,6 +223,10 @@ div[data-testid="stCheckbox"] label p {color:#dce3da;}
 .urdu-text {direction:rtl;text-align:right;line-height:2.1;font-size:17px;font-family:'Noto Naskh Arabic','Noto Nastaliq Urdu','Segoe UI',Tahoma,serif;}
 .card ul.urdu-text {padding-left:0;padding-right:22px;}
 .disclaimer {font-size:12px;color:#aebcaf;line-height:1.7;}
+.sec-title {font-size:16px !important;font-weight:800 !important;color:#e4b43d !important;letter-spacing:.8px;padding-bottom:8px;margin-bottom:12px;border-bottom:1px solid rgba(198,154,44,.3);text-transform:uppercase;}
+.detail-grid .lbl {font-size:11px;font-weight:800;color:#c69a2c;letter-spacing:.8px;text-transform:uppercase;}
+.detail-grid .val {font-weight:800;}
+.card b, .card strong {font-weight:800;color:#f6f1e5;}
 </style>
 """)
 
