@@ -1,15 +1,16 @@
 
-import os
-from google.colab import userdata
+import streamlit as st
 
 def get_secret(name):
     try:
-        value = userdata.get(name)
+        value = st.secrets[name]
         if not value:
-            raise ValueError(f"{name} is missing from Colab Secrets.")
+            raise ValueError(f"{name} is missing from Streamlit Secrets.")
         return value
     except Exception as error:
-        raise ValueError(f"Unable to load {name} from Colab Secrets.") from error
+        raise ValueError(
+            f"Unable to load {name} from Streamlit Secrets."
+        ) from error
 
 
 GROQ_API_KEY = get_secret("GROQ_API_KEY")
@@ -22,3 +23,4 @@ GROQ_MODEL = "openai/gpt-oss-120b"
 APP_NAME = "MedLens AI"
 
 MAX_REPORT_CHARACTERS = 30000
+
