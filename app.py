@@ -984,6 +984,7 @@ def build_pdf():
                              spaceBefore=8, spaceAfter=2),
         "lbl": ParagraphStyle("lbl", fontName="Helvetica-Bold", fontSize=11, leading=15, textColor=gold,
                               spaceBefore=4, spaceAfter=1),
+        "normal": ParagraphStyle( "normal", fontName="Helvetica", fontSize=10, leading=14,textColor=black),
         "body": ParagraphStyle("body", fontName="Helvetica", fontSize=10, leading=14.5, textColor=colors.black,
                                spaceAfter=3),
         "bullet": ParagraphStyle("bullet", fontName="Helvetica", fontSize=10, leading=14.5, leftIndent=12,
