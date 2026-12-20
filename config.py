@@ -18,9 +18,16 @@ GROQ_API_KEY = get_secret("GROQ_API_KEY")
 SUPABASE_URL = get_secret("SUPABASE_URL")
 SUPABASE_KEY = get_secret("SUPABASE_KEY")
 
-GROQ_MODEL = "openai/gpt-oss-120b"
+
+GROQ_MODEL = "openai/gpt-oss-20b"
+
+GROQ_MODELS = [
+    "openai/gpt-oss-20b",
+    "qwen/qwen3.8-27b",
+    "allam-2-7b"
+]
+
 
 APP_NAME = "MedLens AI"
 
 MAX_REPORT_CHARACTERS = 30000
-
