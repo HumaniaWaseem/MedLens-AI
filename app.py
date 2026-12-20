@@ -16,6 +16,23 @@ from supabase_store import (
     save_report, save_test_results, save_explanation, save_doctor_prep,
     get_user_reports, get_report_details
 )
+import json as _json
+import re as _re
+
+_orig_loads = _json.loads
+
+def _loads_fixed(s, *a, **k):
+    try:
+        return _orig_loads(s, *a, **k)
+    except _json.JSONDecodeError:
+        if isinstance(s, (bytes, bytearray)):
+            s = s.decode("utf-8")
+        if not isinstance(s, str):
+            raise
+        s = _re.sub(r",\s*([\]}])", r"\1", s)   # trailing comma hatao
+        return _orig_loads(s, *a, **k)
+
+_json.loads = _loads_fixed
 
 # MedLens AI — Streamlit implementation based on the 11-page reference PDF.
 # Run with: streamlit run app.py
