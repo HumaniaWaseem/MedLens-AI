@@ -982,7 +982,7 @@ def build_pdf():
                              spaceBefore=14, spaceAfter=4),
         "h3": ParagraphStyle("h3", fontName="Helvetica-Bold", fontSize=11, leading=15, textColor=colors.black,
                              spaceBefore=8, spaceAfter=2),
-        "lbl": ParagraphStyle("lbl", fontName="Helvetica-Bold", fontSize=9, leading=12, textColor=gold,
+        "lbl": ParagraphStyle("lbl", fontName="Helvetica-Bold", fontSize=11, leading=15, textColor=gold,
                               spaceBefore=4, spaceAfter=1),
         "body": ParagraphStyle("body", fontName="Helvetica", fontSize=10, leading=14.5, textColor=colors.black,
                                spaceAfter=3),
