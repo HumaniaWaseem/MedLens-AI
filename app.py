@@ -1539,50 +1539,48 @@ elif page == "Explain this test":
           <div><div class="lbl">Reference range</div><div class="val">{esc(_range_text(row))}</div></div>
           <div><div class="lbl">Status</div><div class="val">{esc(status_label(_status(row)))}</div></div>
         </div></div>""")
-
     ex = explanation_for(chosen) if st.session_state.analysis_result else None
+    sel = st.session_state.language
+    is_ur = sel == "Urdu"
+    sfx = "ur" if is_ur else "en"
+    simple = ex[f"simple_{sfx}"] if ex else []
+    meaning = ex[f"meaning_{sfx}"] if ex else []
+    points = ex[f"points_{sfx}"] if ex else []
 
-    # Simple explanation (English)
-    if ex and ex["simple_en"]:
-        ui(f'<div class="card"><div class="sec-title">Simple explanation</div>{_paras_html(ex["simple_en"], urdu=False)}</div>')
-    # Urdu explanation
-    if ex and ex["simple_ur"]:
-        ui(f'<div class="card"><div class="sec-title">Urdu explanation · اردو وضاحت</div>{_paras_html(ex["simple_ur"], urdu=True)}</div>')
-
-    missing_lang = None
-    if not ex or not ex["simple_en"]:
-        missing_lang = "English"
-    elif not ex["simple_ur"]:
-        missing_lang = "Urdu"
-    if missing_lang and st.session_state.analysis_result and st.session_state.lab_text.strip():
-        if not ex:
-            st.warning("No explanation was returned for this test yet.")
-        if st.button(f"Generate {missing_lang} explanation", key="gen_missing"):
+    # Only the selected language is shown on this page.
+    if simple:
+        title = "Urdu explanation · اردو وضاحت" if is_ur else "Simple explanation"
+        ui(f'<div class="card"><div class="sec-title">{title}</div>{_paras_html(simple, urdu=is_ur)}</div>')
+    elif st.session_state.analysis_result and st.session_state.lab_text.strip():
+        if ex and (ex["simple_en"] or ex["simple_ur"]):
+            other_text = "English" if is_ur else "Urdu"
+            st.warning(f"No {sel} explanation is available for this test. The agent returned {other_text} text instead.")
+        else:
+            st.warning(f"No {sel} explanation has been generated for this test yet.")
+        if st.button(f"Generate {sel} explanation again", key="gen_missing"):
             try:
-                with st.spinner(f"Generating the {missing_lang} explanation..."):
-                    ensure_language(missing_lang)
+                with st.spinner(f"Generating the {sel} explanation..."):
+                    st.session_state.results_by_lang.pop(sel, None)
+                    res = ensure_language(sel)
+                    st.session_state.analysis_result = res
                 st.rerun()
             except Exception as error:
-                st.error(f"Could not generate the {missing_lang} explanation: {error}")
+                st.error(f"Could not generate the {sel} explanation: {error}")
 
-    # What changed (always available, based on the supplied range)
+    # What changed (based on the supplied reference range)
     if row:
         en_change, ur_change = change_summary(row)
-        ui(f'<div class="card"><div class="sec-title">What changed</div><p>{esc(en_change)}</p><p class="urdu-text">{esc(ur_change)}</p></div>')
+        text = ur_change if is_ur else en_change
+        ui(f'<div class="card"><div class="sec-title">What changed</div><p class="{"urdu-text" if is_ur else ""}">{esc(text)}</p></div>')
 
     # What it may mean
-    if ex and (ex["meaning_en"] or ex["meaning_ur"]):
-        body = _paras_html(ex["meaning_en"], urdu=False) + _paras_html(ex["meaning_ur"], urdu=True)
-        ui(f'<div class="card"><div class="sec-title">What it may mean</div>{body}</div>')
+    if meaning:
+        ui(f'<div class="card"><div class="sec-title">What it may mean</div>{_paras_html(meaning, urdu=is_ur)}</div>')
 
-    # Important points / precautions
-    pts = ""
-    if ex:
-        pts = _bullets_html(ex["points_en"], urdu=False) + _bullets_html(ex["points_ur"], urdu=True)
-    ui(f'<div class="card"><div class="sec-title">Important points</div>{pts}'
-       f'<p class="disclaimer" style="margin-top:10px">{esc(DISCLAIMER_EN)}</p>'
-       f'<p class="disclaimer urdu-text">{esc(DISCLAIMER_UR)}</p></div>')
-
+    # Important points / precautions + disclaimer
+    disc = DISCLAIMER_UR if is_ur else DISCLAIMER_EN
+    ui(f'<div class="card"><div class="sec-title">Important points</div>{_bullets_html(points, urdu=is_ur)}'
+       f'<p class="disclaimer {"urdu-text" if is_ur else ""}" style="margin-top:10px">{esc(disc)}</p></div>')
     if st.button("Back to results"):
         go("Your results")
 
