@@ -1,35 +1,73 @@
-
+import json
+import os
 
 import streamlit as st
 from supabase import create_client
 
 from config import SUPABASE_URL, SUPABASE_KEY
 
+SESSION_FILE = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), ".medlens_session.json"
+)
+
+
+def _load_tokens():
+    try:
+        with open(SESSION_FILE, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        if data.get("access_token") and data.get("refresh_token"):
+            return data
+    except Exception:
+        pass
+    return None
+
+
+def _save_tokens(session):
+    """Remember the login so the same user comes back after a refresh/restart."""
+    try:
+        if session and session.access_token and session.refresh_token:
+            with open(SESSION_FILE, "w", encoding="utf-8") as fh:
+                json.dump({
+                    "access_token": session.access_token,
+                    "refresh_token": session.refresh_token,
+                }, fh)
+    except Exception:
+        pass
+
 
 def get_supabase_client():
-    """Create and maintain an authenticated client per Streamlit session."""
+    """Create an authenticated client, reusing the saved login when possible."""
 
-    if "medlens_supabase" not in st.session_state:
+    if "medlens_supabase" in st.session_state:
+        return st.session_state["medlens_supabase"]
 
-        client = create_client(
-            SUPABASE_URL,
-            SUPABASE_KEY
-        )
+    client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
+    # 1) Try to restore the previous user (same user_id = same reports).
+    tokens = _load_tokens()
+    if tokens:
         try:
-            response = client.auth.sign_in_anonymously()
+            restored = client.auth.set_session(
+                tokens["access_token"], tokens["refresh_token"]
+            )
+            if restored and restored.user:
+                _save_tokens(client.auth.get_session())
+                st.session_state["medlens_supabase"] = client
+                return client
+        except Exception:
+            pass  # saved login is no longer valid, create a new one below
 
-            if not response or not response.user:
-                raise ValueError("Anonymous sign-in failed.")
+    # 2) First run (or expired login): create a new anonymous user.
+    try:
+        response = client.auth.sign_in_anonymously()
+        if not response or not response.user:
+            raise ValueError("Anonymous sign-in failed.")
+        _save_tokens(response.session)
+        st.session_state["medlens_supabase"] = client
+    except Exception as error:
+        raise ValueError(f"Supabase authentication failed: {error}") from error
 
-            st.session_state["medlens_supabase"] = client
-
-        except Exception as error:
-            raise ValueError(
-                f"Supabase authentication failed: {error}"
-            ) from error
-
-    return st.session_state["medlens_supabase"]
+    return client
 
 
 def get_current_user_id():
@@ -41,6 +79,7 @@ def get_current_user_id():
     if not session or not session.user:
         raise ValueError("Supabase user is not authenticated.")
 
+    _save_tokens(session)  # tokens can rotate; always keep the newest ones
     return session.user.id
 
 
