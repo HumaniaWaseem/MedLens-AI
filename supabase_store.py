@@ -1,17 +1,41 @@
 
+
+import streamlit as st
 from supabase import create_client
+
 from config import SUPABASE_URL, SUPABASE_KEY
 
 
-supabase = create_client(
-    SUPABASE_URL,
-    SUPABASE_KEY
-)
+def get_supabase_client():
+    """Create and maintain an authenticated client per Streamlit session."""
+
+    if "medlens_supabase" not in st.session_state:
+
+        client = create_client(
+            SUPABASE_URL,
+            SUPABASE_KEY
+        )
+
+        try:
+            response = client.auth.sign_in_anonymously()
+
+            if not response or not response.user:
+                raise ValueError("Anonymous sign-in failed.")
+
+            st.session_state["medlens_supabase"] = client
+
+        except Exception as error:
+            raise ValueError(
+                f"Supabase authentication failed: {error}"
+            ) from error
+
+    return st.session_state["medlens_supabase"]
 
 
 def get_current_user_id():
     """Return authenticated Supabase user ID."""
 
+    supabase = get_supabase_client()
     session = supabase.auth.get_session()
 
     if not session or not session.user:
@@ -27,6 +51,7 @@ def save_report(
 ):
     """Save report text and metadata."""
 
+    supabase = get_supabase_client()
     user_id = get_current_user_id()
 
     result = supabase.table("reports").insert({
@@ -44,6 +69,8 @@ def save_report(
 
 def save_test_results(report_id, tests):
     """Save extracted and checked test results."""
+
+    supabase = get_supabase_client()
 
     rows = []
 
@@ -70,6 +97,8 @@ def save_test_results(report_id, tests):
 def save_explanation(report_id, language, explanations):
     """Save combined explanations."""
 
+    supabase = get_supabase_client()
+
     combined_text = "\n\n".join(
         f"{item['test_name']}\n{item['explanation']}"
         for item in explanations
@@ -87,6 +116,8 @@ def save_explanation(report_id, language, explanations):
 def save_doctor_prep(report_id, doctor_preparation):
     """Save doctor questions and appointment summary."""
 
+    supabase = get_supabase_client()
+
     result = supabase.table("doctor_prep").insert({
         "report_id": report_id,
         "questions": doctor_preparation["questions"],
@@ -99,6 +130,7 @@ def save_doctor_prep(report_id, doctor_preparation):
 def get_user_reports():
     """Retrieve reports belonging to the authenticated user."""
 
+    supabase = get_supabase_client()
     user_id = get_current_user_id()
 
     result = (
@@ -115,6 +147,7 @@ def get_user_reports():
 def get_report_details(report_id):
     """Retrieve a report and its saved analysis."""
 
+    supabase = get_supabase_client()
     user_id = get_current_user_id()
 
     report = (
