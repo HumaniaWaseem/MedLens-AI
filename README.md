@@ -1,266 +1,543 @@
-\<div align="center">
-
 # MedLens AI
 
 ### AI-Powered Medical Lab Report Understanding System
 
-**Understand your laboratory reports in simple, accessible language.**
+MedLens AI is a multi-agent AI application that helps users understand medical laboratory reports in simple and accessible language.
 
-\<p>   \<a href="[https://medlens24.streamlit.app/](https://medlens24.streamlit.app/)">     \<img src="[https://img.shields.io/badge/Live%20Demo-MedLens%20AI-2ea44f?style=for-the-badge](https://img.shields.io/badge/Live%20Demo-MedLens%20AI-2ea44f?style=for-the-badge)" alt="Live Demo"/>   \</a>   \<img src="[https://img.shields.io/badge/Python-3.12+-3776AB?style=for-the-badge&logo=python&logoColor=white](https://img.shields.io/badge/Python-3.12+-3776AB?style=for-the-badge\&logo=python\&logoColor=white)" alt="Python"/>   \<img src="[https://img.shields.io/badge/Streamlit-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white](https://img.shields.io/badge/Streamlit-FF4B4B?style=for-the-badge\&logo=streamlit\&logoColor=white)" alt="Streamlit"/>   \<img src="[https://img.shields.io/badge/Generative%20AI-111827?style=for-the-badge](https://img.shields.io/badge/Generative%20AI-111827?style=for-the-badge)" alt="Generative AI"/>   \<img src="[https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white](https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge\&logo=supabase\&logoColor=white)" alt="Supabase"/> \</p>
+The system extracts laboratory test information, evaluates results using the reference ranges provided in the report, explains medical terms, and prepares users for conversations with healthcare professionals.
 
-\</div>
-
----
-
-## About
-
-**MedLens AI** is an AI-powered medical laboratory report understanding system designed to help users read and understand their laboratory test results in simple language.
-
-The system uses a **multi-agent AI architecture** to extract test information, identify result status using the reference ranges provided in the report, explain laboratory terms, and prepare users for conversations with healthcare professionals.
-
-MedLens AI is designed as an **educational and informational tool**. It does not provide medical diagnoses, treatment recommendations, or prescriptions.
+> **Educational & Informational Use Only:** MedLens AI does not provide medical diagnosis, treatment, prescriptions, or replace professional medical advice.
 
 ---
 
-## Why MedLens AI?
+## Project Overview
 
-Medical laboratory reports often contain technical terms, numerical values, units, and reference ranges that can be difficult to understand without a medical background.
+Medical laboratory reports often contain technical terminology, numerical values, units, and reference ranges that can be difficult to understand without a medical background.
 
-MedLens AI helps simplify this information by transforming a laboratory report into an organized and easy-to-understand analysis.
+MedLens AI simplifies this process by using a **multi-agent AI architecture**, where each specialized agent performs a specific task.
 
-### The system helps users:
-
-- Understand important test information
-- Identify low, normal, high, or unknown results
-- Understand laboratory terms in simple language
-- Receive explanations in English or Urdu
-- Prepare questions for a doctor visit
-- Access previously saved reports
-- Export a doctor-preparation summary as a PDF
-
----
-
-## Key Features
-
-| Feature                | Description                                                    |
-| ---------------------- | -------------------------------------------------------------- |
-| Medical Report Upload  | Upload laboratory reports in PDF format                        |
-| Report Text Extraction | Extract readable information from uploaded reports             |
-| AI-Powered Analysis    | Process reports through specialized AI agents                  |
-| Test Identification    | Extract test names, values, units, and reference ranges        |
-| Risk Flagging          | Compare results with the report's own reference ranges         |
-| Simple Explanations    | Explain laboratory tests in easy-to-understand language        |
-| English & Urdu         | Support explanations in English and Urdu                       |
-| Doctor Preparation     | Generate useful questions and a summary for doctor discussions |
-| Report History         | Access previously saved reports                                |
-| Cloud Database         | Store report and analysis information using Supabase           |
-| PDF Export             | Generate a downloadable doctor-preparation summary             |
-
----
-
-## Multi-Agent AI Architecture
-
-MedLens AI divides the analysis process into specialized AI agents.
+### The Problem
 
 ```text
-                    Medical Lab Report
-                            |
-                            v
-                    Report Processing
-                            |
-                            v
-                    +---------------+
-                    |  Reader Agent |
-                    +---------------+
-                            |
-                            v
-                    Extracted Results
-                            |
-              +-------------+-------------+
-              |                           |
-              v                           v
-      +---------------+           +----------------+
-      | Risk Flagger  |           | Explainer Agent|
-      +---------------+           +----------------+
-              |                           |
-              +-------------+-------------+
-                            |
-                            v
-                  Doctor-Prep Agent
-                            |
-                            v
-                 Final Patient-Friendly
-                       Understanding
-                            |
-                            v
-                       Supabase
+Medical Laboratory Report
+          │
+          ▼
+ ┌─────────────────────┐
+ │ Technical Terms     │
+ │ Numerical Values    │
+ │ Units & Ranges      │
+ │ Report Flags        │
+ └──────────┬──────────┘
+            │
+            ▼
+     Difficult to Understand
 ```
 
-### 1. Reader Agent
+### The MedLens AI Approach
 
-Extracts important information from the uploaded report:
+```text
+                 MEDICAL REPORT
+                       │
+                       ▼
+              ┌─────────────────┐
+              │ Text Extraction │
+              └────────┬────────┘
+                       │
+                       ▼
+              ┌─────────────────┐
+              │  Reader Agent   │
+              └────────┬────────┘
+                       │
+                       ▼
+              ┌─────────────────┐
+              │ Risk Flagger    │
+              │     Agent       │
+              └────────┬────────┘
+                       │
+                       ▼
+              ┌─────────────────┐
+              │ Explainer Agent │
+              └────────┬────────┘
+                       │
+                       ▼
+              ┌─────────────────┐
+              │ Doctor-Prep     │
+              │     Agent       │
+              └────────┬────────┘
+                       │
+                       ▼
+             Patient-Friendly Results
+```
+
+---
+
+# Key Features
+
+| Feature | Description |
+|---|---|
+| Medical PDF Upload | Upload laboratory reports in PDF format |
+| Text Extraction | Extract readable information from reports |
+| AI Analysis | Analyze reports using multiple specialized AI agents |
+| Test Identification | Extract test names, values, units and reference ranges |
+| Risk Flagging | Categorize results as Low, Normal, High or Unknown |
+| Simple Explanations | Explain laboratory tests in understandable language |
+| English & Urdu | Generate explanations in English or Urdu |
+| Doctor Preparation | Generate summaries and questions for doctor visits |
+| Report History | Access previously saved reports |
+| Supabase Storage | Securely store reports and analysis results |
+| PDF Export | Generate downloadable doctor-preparation summaries |
+
+---
+
+# Multi-Agent AI Architecture
+
+MedLens AI divides the analysis process into specialized agents.
+
+```text
+                         ┌──────────────────────┐
+                         │   Uploaded PDF       │
+                         │   Medical Report     │
+                         └──────────┬───────────┘
+                                    │
+                                    ▼
+                         ┌──────────────────────┐
+                         │   Report Parser      │
+                         │   Text Extraction    │
+                         └──────────┬───────────┘
+                                    │
+                                    ▼
+                    ┌──────────────────────────────┐
+                    │        Reader Agent          │
+                    │                              │
+                    │ Test Name                    │
+                    │ Value                         │
+                    │ Unit                          │
+                    │ Reference Range               │
+                    │ Reported Flags                │
+                    └──────────────┬───────────────┘
+                                   │
+                                   ▼
+                    ┌──────────────────────────────┐
+                    │      Risk Flagger Agent      │
+                    │                              │
+                    │ Low                          │
+                    │ Normal                       │
+                    │ High                         │
+                    │ Unknown                      │
+                    └──────────────┬───────────────┘
+                                   │
+                                   ▼
+                    ┌──────────────────────────────┐
+                    │       Explainer Agent        │
+                    │                              │
+                    │ Simple Explanation            │
+                    │ English / Urdu                │
+                    └──────────────┬───────────────┘
+                                   │
+                                   ▼
+                    ┌──────────────────────────────┐
+                    │      Doctor-Prep Agent       │
+                    │                              │
+                    │ Summary                      │
+                    │ Important Points             │
+                    │ Doctor Questions             │
+                    └──────────────┬───────────────┘
+                                   │
+                                   ▼
+                    ┌──────────────────────────────┐
+                    │       Final Results          │
+                    │                              │
+                    │ Patient-Friendly Information │
+                    └──────────────┬───────────────┘
+                                   │
+                                   ▼
+                         ┌──────────────────────┐
+                         │      Supabase        │
+                         │ Reports & Results    │
+                         └──────────────────────┘
+```
+
+---
+
+# AI Agents
+
+## 1. Reader Agent
+
+The Reader Agent extracts structured information from the uploaded laboratory report.
+
+### Responsibilities
 
 - Test names
 - Test values
 - Units
 - Reference ranges
-- Reported flags, when available
-
-### 2. Risk Flagger Agent
-
-Compares extracted test values with the reference ranges provided in the report.
-
-Results are categorized as:
-
-- Low
-- Normal
-- High
-- Unknown
-
-The agent does **not independently diagnose medical conditions**.
-
-### 3. Explainer Agent
-
-Provides simple explanations of laboratory tests and helps users understand what a test generally measures and why a result may need discussion with a healthcare professional.
-
-Supports:
-
-- English
-- Urdu
-
-### 4. Doctor-Prep Agent
-
-Generates:
-
-- A summary of analyzed results
-- Relevant questions to ask a doctor
-- Important points to discuss during an appointment
-
-Its purpose is to help users have a more informed conversation with their healthcare professional.
-
----
-
-## System Workflow
+- Reported flags
+- Handling different report formats
 
 ```text
-Upload Report
-      |
-      v
-Extract Report Text
-      |
-      v
+PDF Report
+    │
+    ▼
 Reader Agent
-      |
-      v
-Identify Tests & Values
-      |
-      v
-Risk Flagger + Explainer
-      |
-      v
-Doctor-Prep
-      |
-      v
-Final Analysis
-      |
-      v
-Supabase Storage
-      |
-      v
-Report History & Results
+    │
+    ├── Test Name
+    ├── Value
+    ├── Unit
+    ├── Reference Range
+    └── Report Flag
 ```
 
 ---
 
-## Technology Stack
+## 2. Risk Flagger Agent
 
-### Frontend
+The Risk Flagger Agent evaluates extracted test values against the **reference ranges provided in the report**.
 
-- Streamlit
+```text
+             Test Value
+                  │
+                  ▼
+        ┌───────────────────┐
+        │ Compare with      │
+        │ Reference Range   │
+        └─────────┬─────────┘
+                  │
+        ┌─────────┼─────────┐
+        ▼         ▼         ▼
+       LOW      NORMAL     HIGH
+        │         │         │
+        └─────────┼─────────┘
+                  │
+                  ▼
+              UNKNOWN
+          if range unavailable
+```
 
-### Programming
-
-- Python
-
-### Artificial Intelligence
-
-- Groq API
-- `openai/gpt-oss-120b`
-- Multi-Agent Architecture
-
-### Database & Authentication
-
-- Supabase
-- Supabase Authentication
-- Supabase Storage
-
-### Document Processing
-
-- PyPDF
-- ReportLab
-
-### Data Processing
-
-- Pandas
-
-### Development Tools
-
-- VS Code
-- Google Colab
-- Git
-- GitHub
+The agent does **not** independently diagnose medical conditions.
 
 ---
 
-## Project Structure
+## 3. Explainer Agent
+
+The Explainer Agent converts technical laboratory information into simple language.
+
+### Output
 
 ```text
-MedLens/
+Medical Test
+     │
+     ▼
+Simple Explanation
+     │
+     ├── English
+     │
+     └── Urdu
+```
+
+The goal is to help users understand what a test generally measures and why a result may be worth discussing with a healthcare professional.
+
+---
+
+## 4. Doctor-Prep Agent
+
+The Doctor-Prep Agent helps users prepare for a medical appointment.
+
+```text
+Analyzed Results
+       │
+       ▼
+┌─────────────────────────┐
+│     Doctor-Prep Agent   │
+└────────────┬────────────┘
+             │
+       ┌─────┼─────┐
+       ▼     ▼     ▼
+   Summary  Key   Questions
+            Points  for Doctor
+```
+
+It generates:
+
+- A summary of analyzed results
+- Important points to discuss
+- Relevant questions for the doctor
+- Doctor-visit preparation information
+
+---
+
+# Complete System Workflow
+
+```text
+┌───────────────┐
+│ Upload Report │
+└───────┬───────┘
+        │
+        ▼
+┌───────────────────┐
+│ Extract PDF Text  │
+└─────────┬─────────┘
+          │
+          ▼
+┌───────────────────┐
+│   Reader Agent    │
+└─────────┬─────────┘
+          │
+          ▼
+┌───────────────────┐
+│ Test Information  │
+└─────────┬─────────┘
+          │
+          ▼
+┌───────────────────┐
+│ Risk Flagger      │
+└─────────┬─────────┘
+          │
+          ▼
+┌───────────────────┐
+│ Explainer Agent   │
+└─────────┬─────────┘
+          │
+          ▼
+┌───────────────────┐
+│ Doctor-Prep Agent │
+└─────────┬─────────┘
+          │
+          ▼
+┌───────────────────┐
+│ Final AI Results  │
+└─────────┬─────────┘
+          │
+          ▼
+┌───────────────────┐
+│ Supabase Storage  │
+└─────────┬─────────┘
+          │
+          ▼
+┌───────────────────┐
+│ User Report View  │
+└───────────────────┘
+```
+
+---
+
+# System Architecture
+
+```text
+                         USER
+                          │
+                          ▼
+                ┌──────────────────┐
+                │    Streamlit     │
+                │   Application    │
+                └────────┬─────────┘
+                         │
+                         ▼
+                ┌──────────────────┐
+                │    app.py        │
+                │ Application UI   │
+                └────────┬─────────┘
+                         │
+                         ▼
+                ┌──────────────────┐
+                │    Pipeline      │
+                │ Agent Orchestration│
+                └────────┬─────────┘
+                         │
+          ┌──────────────┼──────────────┐
+          │              │              │
+          ▼              ▼              ▼
+     Reader Agent   Risk Flagger    Explainer
+          │              │              │
+          └──────────────┼──────────────┘
+                         │
+                         ▼
+                 Doctor-Prep Agent
+                         │
+                         ▼
+                 Final AI Response
+                         │
+                         ▼
+                ┌──────────────────┐
+                │     Supabase     │
+                ├──────────────────┤
+                │ Authentication   │
+                │ Database         │
+                │ Storage          │
+                └──────────────────┘
+```
+
+---
+
+# Data Flow
+
+```text
+                    USER
+                     │
+                     ▼
+              Upload PDF Report
+                     │
+                     ▼
+               Text Extraction
+                     │
+                     ▼
+              AI Agent Pipeline
+                     │
+          ┌──────────┼──────────┐
+          ▼          ▼          ▼
+       Tests       Risks    Explanations
+          │          │          │
+          └──────────┼──────────┘
+                     ▼
+               Doctor Prep
+                     │
+                     ▼
+              Final Analysis
+                     │
+                     ▼
+                 Supabase
+                     │
+                     ▼
+              Saved Report
+```
+
+---
+
+# Supabase Data Architecture
+
+MedLens AI uses Supabase for authentication, database storage and report-related data.
+
+```text
+                         SUPABASE
+                            │
+        ┌───────────────────┼───────────────────┐
+        │                   │                   │
+        ▼                   ▼                   ▼
+ ┌─────────────┐     ┌─────────────┐     ┌─────────────┐
+ │   reports   │     │test_results │     │explanations │
+ └─────────────┘     └─────────────┘     └─────────────┘
+        │                   │                   │
+        │                   │                   │
+        └───────────────────┼───────────────────┘
+                            │
+                            ▼
+                    ┌─────────────┐
+                    │ doctor_prep │
+                    └─────────────┘
+```
+
+### Main Data Areas
+
+**reports**
+- Report information
+- Uploaded report text
+- User ownership
+- Upload details
+
+**test_results**
+- Test names
+- Values
+- Units
+- Reference ranges
+- Result status
+
+**explanations**
+- Generated explanations
+- Selected language
+- Explanation data
+
+**doctor_prep**
+- Doctor-preparation summary
+- Suggested questions
+- Important discussion points
+
+---
+
+# Technology Stack
+
+| Category | Technology |
+|---|---|
+| Frontend | Streamlit |
+| Programming Language | Python |
+| AI API | Groq API |
+| AI Model | `openai/gpt-oss-120b` |
+| AI Architecture | Multi-Agent System |
+| Database | Supabase |
+| Authentication | Supabase Authentication |
+| Storage | Supabase Storage |
+| PDF Processing | PyPDF |
+| PDF Generation | ReportLab |
+| Data Processing | Pandas |
+| Development | Google Colab / VS Code |
+| Version Control | Git & GitHub |
+
+---
+
+# Project Structure
+
+```text
+MedLens-AI/
+│
+├── agents/
+│   ├── __init__.py
+│   ├── reader_agent.py
+│   ├── risk_flagger_agent.py
+│   ├── explainer_agent.py
+│   └── doctor_prep_agent.py
+│
+├── fonts/
 │
 ├── app.py
 ├── config.py
 ├── groq_client.py
 ├── pipeline.py
-├── supabase_store.py
 ├── report_parser.py
+├── supabase_store.py
 ├── utils.py
 ├── requirements.txt
-│
-└── agents/
-    ├── __init__.py
-    ├── reader_agent.py
-    ├── risk_flagger_agent.py
-    ├── explainer_agent.py
-    └── doctor_prep_agent.py
+└── README.md
 ```
+
+### Core Components
+
+| File | Purpose |
+|---|---|
+| `app.py` | Main Streamlit application |
+| `pipeline.py` | Coordinates the AI agent workflow |
+| `groq_client.py` | Handles Groq AI communication |
+| `report_parser.py` | Processes uploaded report content |
+| `supabase_store.py` | Handles Supabase data operations |
+| `config.py` | Application configuration |
+| `utils.py` | Supporting utility functions |
+| `agents/` | Specialized AI agents |
+| `requirements.txt` | Project dependencies |
 
 ---
 
-## Getting Started
+# Installation
 
-### 1. Clone the Repository
+## 1. Clone the Repository
 
 ```bash
 git clone https://github.com/HumaniaWaseem/MedLens-AI.git
 ```
 
-### 2. Open the Project
+## 2. Open the Project
 
 ```bash
 cd MedLens-AI
 ```
 
-### 3. Install Dependencies
+## 3. Install Dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 4. Configure Environment Secrets
+## 4. Configure Environment Secrets
 
-MedLens AI requires credentials for Groq and Supabase.
+The application requires Groq and Supabase credentials.
 
-For Streamlit Community Cloud, configure the required secrets in the application's settings:
+For Streamlit Community Cloud, configure the following secrets:
 
 ```toml
 GROQ_API_KEY = "your_groq_api_key"
@@ -268,106 +545,181 @@ SUPABASE_URL = "your_supabase_project_url"
 SUPABASE_KEY = "your_supabase_anon_or_publishable_key"
 ```
 
-For local development, configure these values through your environment or Streamlit secrets.
+For local development, use environment variables or Streamlit secrets.
 
-**Never upload API keys, passwords, or private credentials to GitHub.**
+> Never commit API keys, passwords, tokens, or private credentials to GitHub.
 
-### 5. Run the Application
+## 5. Run the Application
 
 ```bash
 streamlit run app.py
 ```
 
-The application will start locally and provide a URL for accessing the system.
-
 ---
 
-## Supabase Integration
+# Security
 
-MedLens AI uses Supabase for cloud-based storage and authentication.
+MedLens AI is designed with user data privacy in mind.
 
-The system uses the following main data areas:
+### Security Measures
 
-- `reports` — report information, uploaded text, ownership, and upload details
-- `test_results` — extracted test names, values, units, ranges, and result status
-- `explanations` — generated explanations and selected language
-- `doctor_prep` — doctor-preparation summaries and questions
+```text
+                User
+                 │
+                 ▼
+        Supabase Authentication
+                 │
+                 ▼
+          Authenticated User
+                 │
+                 ▼
+        User-Specific Records
+                 │
+                 ▼
+       Row Level Security (RLS)
+                 │
+                 ▼
+        Protected Supabase Data
+```
 
-Supabase is also used for:
+The project uses:
 
-- Authentication
-- User-specific data access
-- Report storage
-- Analysis history
-
----
-
-## Security
-
-MedLens AI uses several mechanisms to protect user data:
-
-- Supabase Authentication for user sessions
-- Row Level Security (RLS) for user-specific records
-- Authenticated user IDs for access control
+- Supabase Authentication
+- User-specific access control
+- Row Level Security
 - Private report storage
-- Secure handling of application credentials
+- Secure application secrets
+- User ownership of stored records
 
 ---
 
-## Project Limitations
+# Language Support
 
-MedLens AI has the following limitations:
+MedLens AI supports:
 
-- It is an informational and educational system, not a diagnostic tool.
+```text
+                User Language
+                     │
+              ┌──────┴──────┐
+              ▼             ▼
+           English         Urdu
+              │             │
+              └──────┬──────┘
+                     ▼
+              AI Explanation
+```
+
+Users can select their preferred language for explanations.
+
+---
+
+# Why Multi-Agent AI?
+
+Instead of asking a single AI model to perform every task, MedLens AI separates responsibilities between specialized agents.
+
+```text
+Single AI Approach
+        │
+        ▼
+ One model does everything
+        │
+        ▼
+Less specialized workflow
+
+
+MedLens AI
+        │
+        ▼
+┌─────────────────────────┐
+│ Specialized AI Agents   │
+├─────────────────────────┤
+│ Reader                  │
+│ Risk Flagger            │
+│ Explainer               │
+│ Doctor-Prep             │
+└────────────┬────────────┘
+             │
+             ▼
+      Organized Analysis
+```
+
+This architecture makes the workflow more structured and easier to maintain, test and improve.
+
+---
+
+# Limitations
+
+MedLens AI has several limitations:
+
+- It is an informational system, not a diagnostic system.
 - AI-generated explanations may not always be completely accurate.
-- Result classification depends on the reference ranges available in the uploaded report.
-- Poor-quality or unreadable PDF files may affect text extraction.
-- Users should consult qualified healthcare professionals before making medical decisions.
+- Result classification depends on the reference ranges provided in the report.
+- Poor-quality or scanned PDFs may affect extraction accuracy.
+- Medical decisions should not be made based solely on AI-generated information.
 
 ---
 
-## Future Improvements
+# Future Improvements
 
 Planned improvements include:
 
 - Support for additional medical report formats
-- Improved extraction accuracy for scanned reports
-- More detailed report comparison
-- Enhanced multilingual support
+- Improved OCR for scanned reports
+- Report-to-report comparison
+- Expanded multilingual support
 - Improved AI response validation
-- Additional privacy and security improvements
+- More advanced privacy and security controls
+- Improved extraction accuracy
+- Enhanced report analytics
 
 ---
 
-## Live Demo
+# Live Demo
 
-\<div align="center">
+Try the deployed MedLens AI application:
 
-### Try MedLens AI
-
-\<a href="[https://medlens24.streamlit.app/](https://medlens24.streamlit.app/)">
-&#x20; \<img src="[https://img.shields.io/badge/Open%20Live%20Application-MedLens%20AI-2ea44f?style=for-the-badge](https://img.shields.io/badge/Open%20Live%20Application-MedLens%20AI-2ea44f?style=for-the-badge)" alt="Open MedLens AI"/>
-\</a>
-
-\</div>
+**https://medlens24.streamlit.app/**
 
 ---
 
-## Medical Disclaimer
+# Project Purpose
+
+MedLens AI was developed as an educational software engineering project demonstrating the integration of:
+
+```text
+Artificial Intelligence
+        +
+Multi-Agent Systems
+        +
+Natural Language Processing
+        +
+Document Processing
+        +
+Cloud Database
+        +
+Authentication
+        +
+Web Application Development
+```
+
+The project combines these technologies into one practical application focused on making complex laboratory information easier to understand.
+
+---
+
+# Medical Disclaimer
 
 MedLens AI is developed for **educational and informational purposes only**.
 
-It does not provide medical diagnoses, treatment recommendations, or prescriptions. The information generated by the system should not replace professional medical advice.
+It does not provide medical diagnoses, treatment recommendations, prescriptions, or professional medical advice.
 
-Always consult a qualified healthcare professional for the interpretation of laboratory results and medical decisions.
+AI-generated information should not be used as a substitute for consultation with a qualified healthcare professional.
+
+Always discuss laboratory results and medical concerns with an appropriate healthcare professional.
 
 ---
 
-\<div align="center">
+## MedLens AI
 
-**MedLens AI**
+**Making Medical Lab Reports Easier to Understand.**
 
-*Making Medical Lab Reports Easier to Understand.*
-
-\</div>
-
+Built with Python, Streamlit, Groq AI, Multi-Agent Architecture and Supabase.
