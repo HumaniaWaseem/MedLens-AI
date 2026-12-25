@@ -1,5 +1,29 @@
 
 # MedLens AI
+\<p align="center">   \<img src="[https://img.shields.io/badge/Python-3.x-blue?style=for-the-badge&logo=python&logoColor=white](https://img.shields.io/badge/Python-3.x-blue?style=for-the-badge\&logo=python\&logoColor=white)" alt="Python">   \<img src="[https://img.shields.io/badge/Streamlit-App-red?style=for-the-badge&logo=streamlit&logoColor=white](https://img.shields.io/badge/Streamlit-App-red?style=for-the-badge\&logo=streamlit\&logoColor=white)" alt="Streamlit">   \<img src="[https://img.shields.io/badge/Groq-AI-orange?style=for-the-badge](https://img.shields.io/badge/Groq-AI-orange?style=for-the-badge)" alt="Groq AI">   \<img src="[https://img.shields.io/badge/Supabase-Database-green?style=for-the-badge&logo=supabase&logoColor=white](https://img.shields.io/badge/Supabase-Database-green?style=for-the-badge\&logo=supabase\&logoColor=white)" alt="Supabase">   \<img src="[https://img.shields.io/badge/Multi--Agent-AI-purple?style=for-the-badge](https://img.shields.io/badge/Multi--Agent-AI-purple?style=for-the-badge)" alt="Multi-Agent AI"> \</p>
+
+\<p align="center">   \<b>AI-powered laboratory report understanding through specialized multi-agent AI.\</b> \</p>
+
+\<p align="center">
+&#x20; Upload a laboratory report, extract important test information, understand result status,
+&#x20; receive simple explanations, and prepare useful questions for a doctor visit.
+\</p>
+
+\<p align="center">
+&#x20; \<a href="[https://medlens24.streamlit.app/](https://medlens24.streamlit.app/)">
+&#x20;   \<b>Live Demo\</b>
+&#x20; \</a>
+\</p>
+
+---
+
+## About MedLens AI
+
+MedLens AI is an intelligent medical laboratory report understanding system designed to make complex laboratory reports easier to understand.
+
+The system combines **Streamlit, Python, Groq AI, specialized AI agents, PDF processing, and Supabase** to transform uploaded laboratory reports into clear and organized information.
+
+It is designed for **educational and informational purposes only** and does not provide medical diagnosis or treatment recommendations.
 
 ### AI-Powered Medical Lab Report Understanding System
 
