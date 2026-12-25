@@ -17,10 +17,6 @@ Understanding medical laboratory reports can be difficult for people without a m
 
 MedLens AI addresses this problem through a **multi-agent AI workflow**, where each specialized agent performs a specific task to produce clear and organized results.
 
-<p align="center">
-  <img src="assets/medlens-overview.png" alt="MedLens AI Overview" width="100%">
-</p>
-
 ---
 
 ## Main Objectives
@@ -113,6 +109,21 @@ It generates:
 The complete MedLens AI workflow is:
 
 **Upload Report → Extract Text → Reader Agent → Risk Flagger → Explainer → Doctor-Prep → Final Results → Supabase**
+
+## System Workflow
+
+\<div align="center">
+
+\<table> \<tr> \<td align="center">\<b>Upload Report\</b>\<br>PDF Laboratory Report\</td> \<td>→\</td> \<td align="center">\<b>Extract Text\</b>\<br>Report Content\</td> \<td>→\</td> \<td align="center">\<b>Reader Agent\</b>\<br>Tests & Values\</td> \<td>→\</td> \<td align="center">\<b>Risk Flagger\</b>\<br>Low / Normal / High\</td> \</tr>
+
+\<tr> \<td colspan="7" align="center">↓\</td> \</tr>
+
+\<tr> \<td align="center">\<b>Explainer Agent\</b>\<br>English / Urdu\</td> \<td>→\</td> \<td align="center">\<b>Doctor-Prep Agent\</b>\<br>Summary & Questions\</td> \<td>→\</td> \<td align="center">\<b>Final Results\</b>\<br>Patient-Friendly Report\</td> \<td>→\</td> \<td align="center">\<b>Supabase\</b>\<br>Save & Access History\</td> \</tr> \</table>
+
+\</div>
+
+The uploaded laboratory report is processed through specialized AI agents to extract test information, classify results, explain findings in simple language, and prepare users for doctor discussions. The final results are securely stored in Supabase for future access.
+
 
 ---
 
